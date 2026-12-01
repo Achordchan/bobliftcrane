@@ -171,7 +171,10 @@ if (count($related_cards) < 3 && function_exists('boblift_feedback_items')) {
                     <a class="text-sm font-black text-ink transition hover:text-blue-700" href="<?php echo esc_url(boblift_url('/about')); ?>"><?php echo esc_html($byline_name); ?></a>
                 </span>
                 <span class="mt-1 block text-xs text-slate-500"><?php echo esc_html($ui['bylineTitle'] ?? 'Product Operations Director, BOB-LIFT'); ?></span>
-                <span class="mt-1 block text-xs text-slate-500"><?php echo esc_html($ui['bylineUpdatedLabel'] ?? 'Updated'); ?> <time class="text-slate-600 [font-variant-numeric:tabular-nums]" datetime="<?php echo esc_attr(get_the_modified_date('c')); ?>"><?php echo esc_html(get_the_modified_date('Y-m-d')); ?></time></span>
+                <?php $case_updated = boblift_substantive_update_date(); ?>
+                <?php if ($case_updated !== ''): ?>
+                <span class="mt-1 block text-xs text-slate-500"><?php echo esc_html($ui['bylineUpdatedLabel'] ?? 'Updated'); ?> <time class="text-slate-600 [font-variant-numeric:tabular-nums]" datetime="<?php echo esc_attr($case_updated); ?>"><?php echo esc_html($case_updated); ?></time></span>
+                <?php endif; ?>
             </span>
         </div>
         <?php $byline_html = (string) ob_get_clean(); ?>

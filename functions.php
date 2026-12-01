@@ -46,6 +46,7 @@ $boblift_theme_modules = [
     'consent.php',
     'dingtalk-bridge.php',
     'brochures.php',
+    'substantive-update.php',
     'news-article.php',
     'news-pinning.php',
     'legal-pages.php',
