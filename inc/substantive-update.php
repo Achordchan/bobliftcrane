@@ -44,7 +44,11 @@ add_action('init', 'boblift_register_substantive_update_meta');
 /** A valid Y-m-d date, or '' (clears it). */
 function boblift_sanitize_substantive_update($value): string
 {
-    $value = trim((string) $value);
+    $value = is_scalar($value) ? trim((string) $value) : '';
+    // Shape first: createFromFormat() throws on a null byte instead of returning false.
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
+        return '';
+    }
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
     return $date && $date->format('Y-m-d') === $value ? $value : '';
 }

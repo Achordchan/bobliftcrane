@@ -45,6 +45,8 @@ $GLOBALS['meta'][4] = '2026-13-40';
 $check('bad date', boblift_substantive_update_date(4), '');
 $check('sanitize', boblift_sanitize_substantive_update(' 2026-12-01 '), '2026-12-01');
 $check('sanitize bad', boblift_sanitize_substantive_update('12/01/2026'), '');
+$check('null byte', boblift_sanitize_substantive_update("2026-12\0-01"), '');
+$check('array', boblift_sanitize_substantive_update(['2026-12-01']), '');
 
 // Registration: each type gets the meta over REST and custom-fields support, which core REST needs to carry it.
 boblift_register_substantive_update_meta();
