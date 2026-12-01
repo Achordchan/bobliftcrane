@@ -34,6 +34,9 @@ function boblift_register_substantive_update_meta(): void
             'sanitize_callback' => 'boblift_sanitize_substantive_update',
             'auth_callback' => static fn($allowed, $meta_key, $post_id): bool => current_user_can('edit_post', (int) $post_id),
         ]);
+        // Core REST only carries registered meta for types that support custom fields. case-rest.php and
+        // feedback-record.php already add it; stated here too so this field does not depend on those modules.
+        add_post_type_support($post_type, 'custom-fields');
     }
 }
 add_action('init', 'boblift_register_substantive_update_meta');

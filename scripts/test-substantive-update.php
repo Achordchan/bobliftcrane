@@ -16,6 +16,9 @@ function get_post_time($format, $gmt, $post) {
     return $local->setTimezone(new DateTimeZone('UTC'))->format('c');
 }
 function add_action(...$a) {}
+$GLOBALS['supports'] = [];
+function register_post_meta($type, $key, $args) { $GLOBALS['registered'][$type][$key] = $args; }
+function add_post_type_support($type, $feature) { $GLOBALS['supports'][$type][] = $feature; }
 function add_filter(...$a) {}
 require __DIR__ . '/../inc/substantive-update.php';
 
@@ -42,6 +45,13 @@ $GLOBALS['meta'][4] = '2026-13-40';
 $check('bad date', boblift_substantive_update_date(4), '');
 $check('sanitize', boblift_sanitize_substantive_update(' 2026-12-01 '), '2026-12-01');
 $check('sanitize bad', boblift_sanitize_substantive_update('12/01/2026'), '');
+
+// Registration: each type gets the meta over REST and custom-fields support, which core REST needs to carry it.
+boblift_register_substantive_update_meta();
+foreach (['post', 'case', 'feedback'] as $type) {
+    $check("$type registered", ($GLOBALS['registered'][$type][BOBLIFT_SUBSTANTIVE_UPDATE_META]['show_in_rest'] ?? false), true);
+    $check("$type custom-fields", in_array('custom-fields', $GLOBALS['supports'][$type] ?? [], true), true);
+}
 
 echo $fail ? "$fail failed\n" : "ok\n";
 exit($fail ? 1 : 0);
