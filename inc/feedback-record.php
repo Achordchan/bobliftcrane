@@ -279,7 +279,7 @@ function boblift_feedback_record_schema(): void
         'headline' => $title !== '' ? $title : (string) get_the_title($post),
         'description' => boblift_feedback_seo_text($post->ID, 'description'),
         'datePublished' => get_post_time('c', true, $post),
-        'dateModified' => get_post_modified_time('c', true, $post),
+        'dateModified' => boblift_schema_date_modified($post),
         'inLanguage' => get_bloginfo('language'),
         'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $url],
         // Named in full here as well as in the graph, so readers that do not resolve @id still see the author.

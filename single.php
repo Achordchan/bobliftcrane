@@ -21,7 +21,8 @@ $excerpt = boblift_article_card_excerpt($localize(get_the_excerpt()), $title);
 [$content, $toc] = boblift_news_article_toc($localize((string) apply_filters('the_content', get_the_content())));
 $show_toc = count($toc) >= 3;
 $published = get_the_date('Y-m-d');
-$modified = get_the_modified_date('Y-m-d');
+// Only a hand-set substantive update shows (inc/substantive-update.php); link inserts and small fixes do not move it.
+$modified = boblift_substantive_update_date($post_id);
 $minutes = boblift_news_reading_minutes($content);
 $reading = str_replace('{minutes}', (string) $minutes, (string) ($article_ui['readingTemplate'] ?? '{minutes} min read'));
 // The featured image leads the story unless the text already shows the same picture (most imported stories open with it).
@@ -154,7 +155,11 @@ $related_query = $related_count > 0 ? new WP_Query($related_query_args) : null;
             </div>
 
             <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 text-sm font-bold text-slate-500">
+                <?php if ($modified !== ''): ?>
                 <span><?php echo esc_html((string) ($article_ui['updatedLabel'] ?? 'Updated')); ?> <time datetime="<?php echo esc_attr($modified); ?>"><?php echo esc_html($modified); ?></time></span>
+                <?php else: ?>
+                <span></span>
+                <?php endif; ?>
                 <a class="inline-flex items-center gap-2 text-navy transition hover:text-blue-700" href="<?php echo esc_url($news_url); ?>"><?php echo boblift_icon('chevron-left', 'h-4 w-4 rtl:rotate-180'); ?><?php echo esc_html((string) ($article_ui['backLabel'] ?? 'Back to News')); ?></a>
             </div>
         </div>
