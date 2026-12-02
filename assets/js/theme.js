@@ -2172,7 +2172,20 @@
         tab.setAttribute('aria-selected', String(i === index));
         tab.tabIndex = i === index ? 0 : -1;
       });
+      // A film started on the event slide stops when another slide is shown; that slide's play button comes back.
+      const film = qs('video[data-home-hero-film]', hero);
+      if (film && film.dataset.slide !== String(index)) {
+        film.pause();
+        film.remove();
+      }
+      qsa('[data-home-hero-play]', hero).forEach((button) => {
+        button.classList.toggle('hidden', button.dataset.homeHeroPlay !== String(index) || Boolean(qs('video[data-home-hero-film]', hero)));
+      });
     };
+    hero.addEventListener('boblift:hero-film', (event) => {
+      setPlaying(false);
+      show(Number(event.detail) || 0);
+    });
     const setPlaying = (playing) => {
       hero.toggleAttribute('data-home-hero-playing', playing);
       if (!toggle) return;
@@ -2214,7 +2227,8 @@
     const media = qs('.boblift-home-hero-media', hero);
     let touchStart = null;
     media?.addEventListener('touchstart', (event) => {
-      touchStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+      // Gestures on the event slide's film (its seek bar) are the player's, not a swipe to the next slide.
+      touchStart = event.touches.length === 1 && !event.target.closest?.('video') ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
     }, { passive: true });
     media?.addEventListener('touchend', (event) => {
       if (!touchStart) return;
@@ -2225,6 +2239,36 @@
     }, { passive: true });
     toggle?.addEventListener('click', () => setPlaying(!hero.hasAttribute('data-home-hero-playing')));
     setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  });
+
+  // The home hero's event slide (inc/home-hero-event.php): its film loads only when the play button or the slide's main
+  // button is pressed, then plays in the photo's place with the carousel stopped.
+  qsa('[data-home-hero-play], [data-home-hero-play-button]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const hero = button.closest('.boblift-home-hero');
+      const media = hero && qs('.boblift-home-hero-media', hero);
+      const slide = button.dataset.homeHeroPlay ?? button.dataset.homeHeroPlayButton ?? '0';
+      const overlay = hero && qs(`[data-home-hero-play="${slide}"]`, hero);
+      if (!media || !overlay) return;
+      hero.dispatchEvent(new CustomEvent('boblift:hero-film', { detail: slide }));
+      let film = qs('video[data-home-hero-film]', media);
+      if (!film) {
+        film = document.createElement('video');
+        film.src = overlay.dataset.videoSrc || '';
+        film.controls = true;
+        film.playsInline = true;
+        film.dataset.homeHeroFilm = '';
+        film.dataset.slide = slide;
+        // On wide screens the photo runs under the text column; the film keeps to the part beside it so the text stays readable.
+        film.className = 'boblift-home-hero-film';
+        media.appendChild(film);
+      }
+      overlay.classList.add('hidden');
+      film.play().catch(() => {});
+      if (button.hasAttribute('data-home-hero-play-button') && window.matchMedia('(max-width: 1023px)').matches) {
+        media.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
   });
 
   qsa('[data-about-gallery]').forEach((root) => {
