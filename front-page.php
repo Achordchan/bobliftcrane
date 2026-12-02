@@ -14,6 +14,8 @@ foreach ((is_array($hero['slides'] ?? null) ? $hero['slides'] : []) as $slide) {
 if ($hero_slides === []) {
     $hero_slides[] = ['title' => get_bloginfo('name')];
 }
+// A time-limited first slide (a trade show film) leads while it is live, then the hero is back to the saved slides (inc/home-hero-event.php).
+$hero_slides = function_exists('boblift_home_hero_slides_with_event') ? boblift_home_hero_slides_with_event($hero_slides, $hero) : $hero_slides;
 $hero_count = count($hero_slides);
 $hero_default_images = ['images/page-heroes/home-marine.webp', 'images/page-heroes/home-site.webp'];
 $trust = $home['trust_bar'] ?? [];
@@ -50,10 +52,17 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
                 <?php if ($hero_mobile_image !== '') : ?><source media="(max-width: 767px)" srcset="<?php echo esc_url($hero_mobile_image); ?>"><?php endif; ?>
                 <img class="boblift-home-hero-image absolute inset-0 h-full w-full object-cover object-[72%_center] lg:object-[right_20%]" <?php echo boblift_img_src(boblift_page_hero_image_setting($slide['image'] ?? [], $hero_default_images[$index] ?? $hero_default_images[0]), '(min-width: 1024px) 66vw, 100vw', 1600); ?> alt="<?php echo esc_attr((string) ($slide['image_alt'] ?? '')); ?>" decoding="async" <?php echo $index === 0 ? 'loading="eager" fetchpriority="high"' : 'fetchpriority="low" aria-hidden="true"'; ?> data-home-hero-image>
             </picture>
+            <?php if (($slide['video'] ?? '') !== '') : ?>
+                <?php // The film loads only when asked for: the play button (and the slide's main button) puts it in the image's place. ?>
+                <button class="boblift-home-hero-play absolute inset-0 z-[1] grid place-items-center<?php echo $index > 0 ? ' hidden' : ''; ?>" type="button" aria-label="<?php echo esc_attr((string) (($slide['primary_label'] ?? '') ?: $slide['title'])); ?>" data-home-hero-play="<?php echo esc_attr((string) $index); ?>" data-video-src="<?php echo esc_url((string) $slide['video']); ?>">
+                    <span class="grid size-14 place-items-center rounded-sm bg-white/90 text-[#071f42] shadow-card transition hover:bg-white md:size-16"><?php echo boblift_icon('play', 'h-6 w-6'); ?></span>
+                </button>
+            <?php endif; ?>
         <?php endforeach; ?>
     </div>
-    <div class="page-shell relative z-10 py-8 sm:py-10 lg:flex lg:min-h-[540px] lg:items-center lg:py-16 xl:min-h-[600px] 2xl:min-h-[660px]">
-        <div class="flex max-w-xl flex-col lg:w-full lg:max-w-[42%] 2xl:max-w-[40%]">
+    <?php // On wide screens this layer lies over the photo: it lets clicks through to the photo (its play button) outside the text column. ?>
+    <div class="page-shell relative z-10 py-8 sm:py-10 lg:pointer-events-none lg:flex lg:min-h-[540px] lg:items-center lg:py-16 xl:min-h-[600px] 2xl:min-h-[660px]">
+        <div class="flex max-w-xl flex-col lg:pointer-events-auto lg:w-full lg:max-w-[42%] 2xl:max-w-[40%]">
             <?php
             // The kicker names the whole business, so it is the page's H1; the slide titles are the carousel's own
             // headings. Without a kicker the first slide title stays the H1.
@@ -80,7 +89,11 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
                         <<?php echo $heading_tag; ?><?php echo $index === 0 && $hero_label === '' ? ' id="home-hero-title"' : ''; ?> class="mt-3 text-[clamp(2.1rem,4vw,4.5rem)] font-black leading-[1.02] tracking-[-0.02em] text-[#0B1B33] [text-wrap:balance] [word-break:auto-phrase]"><?php echo esc_html((string) $slide['title']); ?></<?php echo $heading_tag; ?>>
                         <p class="mt-5 text-base font-normal leading-7 text-slate-600 empty:hidden [word-break:auto-phrase] max-sm:hidden md:text-lg md:leading-8"><?php echo esc_html((string) preg_replace('/(\d)\s+(t|kg|m²)(?![\p{L}\d])/u', "$1\u{00A0}$2", (string) ($slide['text'] ?? ''))); ?></p>
                         <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-                            <a class="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-navy px-6 text-sm font-black text-white transition hover:bg-[#0b2d5b]" href="<?php echo esc_url(boblift_url((string) (($slide['primary_href'] ?? '') ?: '/products'))); ?>"><?php echo esc_html((string) (($slide['primary_label'] ?? '') ?: boblift_localized_static_text('View Products'))); ?><?php echo boblift_icon('arrow-right', 'h-4 w-4'); ?></a>
+                            <?php if (($slide['video'] ?? '') !== '') : ?>
+                                <button class="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-navy px-6 text-sm font-black text-white transition hover:bg-[#0b2d5b]" type="button" data-home-hero-play-button="<?php echo esc_attr((string) $index); ?>"><?php echo boblift_icon('play', 'h-4 w-4'); ?><?php echo esc_html((string) (($slide['primary_label'] ?? '') ?: $slide['title'])); ?></button>
+                            <?php else : ?>
+                                <a class="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-navy px-6 text-sm font-black text-white transition hover:bg-[#0b2d5b]" href="<?php echo esc_url(boblift_url((string) (($slide['primary_href'] ?? '') ?: '/products'))); ?>"><?php echo esc_html((string) (($slide['primary_label'] ?? '') ?: boblift_localized_static_text('View Products'))); ?><?php echo boblift_icon('arrow-right', 'h-4 w-4'); ?></a>
+                            <?php endif; ?>
                             <?php // Below 1024px the floating contact bar already carries the quote button, so the hero keeps one call to action. ?>
                             <button class="hidden h-12 items-center justify-center gap-2 rounded-sm border border-navy/20 bg-white px-6 text-sm font-black text-navy transition hover:border-blue-300 hover:text-blue-700 lg:inline-flex" type="button" data-inquiry-modal-open data-inquiry-source="<?php echo esc_attr('首页首屏' . ($slide_tab !== '' ? ' · ' . $slide_tab : '')); ?>"><?php echo esc_html($hero_text('secondary_label', 'Get a Quote')); ?></button>
                         </div>
@@ -95,7 +108,9 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
                             <button class="boblift-home-hero-tab relative flex min-h-11 items-baseline gap-1.5 border-t-2 border-line pt-3 text-start text-sm font-black leading-5 text-slate-500 transition-colors hover:text-navy aria-selected:text-ink" type="button" role="tab" id="home-hero-tab-<?php echo esc_attr((string) $index); ?>" aria-controls="home-hero-slide-<?php echo esc_attr((string) $index); ?>" aria-selected="<?php echo $index === 0 ? 'true' : 'false'; ?>" tabindex="<?php echo $index === 0 ? '0' : '-1'; ?>" data-home-hero-tab>
                                 <span class="boblift-home-hero-tab-bar absolute inset-x-0 -top-0.5 h-0.5 bg-navy" aria-hidden="true"></span>
                                 <span class="tabular-nums text-slate-500<?php echo $hero_count > 2 ? ' max-sm:hidden' : ''; ?>"><?php echo esc_html(sprintf('%02d', $index + 1)); ?></span>
-                                <span class="text-balance"><?php echo esc_html(trim((string) ($slide['tab'] ?? ''))); ?></span>
+                                <?php $tab_short = trim((string) ($slide['tab_short'] ?? '')); ?>
+                                <span class="text-balance<?php echo $tab_short !== '' ? ' max-sm:hidden' : ''; ?>"><?php echo esc_html(trim((string) ($slide['tab'] ?? ''))); ?></span>
+                                <?php if ($tab_short !== '') : ?><span class="whitespace-nowrap sm:hidden"><?php echo esc_html($tab_short); ?></span><?php endif; ?>
                             </button>
                         <?php endforeach; ?>
                     </div>
