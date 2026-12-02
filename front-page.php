@@ -14,10 +14,14 @@ foreach ((is_array($hero['slides'] ?? null) ? $hero['slides'] : []) as $slide) {
 if ($hero_slides === []) {
     $hero_slides[] = ['title' => get_bloginfo('name')];
 }
+$hero_default_images = ['images/page-heroes/home-marine.webp', 'images/page-heroes/home-site.webp'];
+// Each saved slide's fallback photo follows its saved position, so it stays the same when an event slide is put first.
+foreach ($hero_slides as $index => $slide) {
+    $hero_slides[$index]['image_fallback'] = $hero_default_images[$index] ?? $hero_default_images[0];
+}
 // A time-limited first slide (a trade show film) leads while it is live, then the hero is back to the saved slides (inc/home-hero-event.php).
 $hero_slides = function_exists('boblift_home_hero_slides_with_event') ? boblift_home_hero_slides_with_event($hero_slides, $hero) : $hero_slides;
 $hero_count = count($hero_slides);
-$hero_default_images = ['images/page-heroes/home-marine.webp', 'images/page-heroes/home-site.webp'];
 $trust = $home['trust_bar'] ?? [];
 $about = $home['about'] ?? [];
 // The headline figures (years, export countries) sit in the certification bar, near the top of the page.
@@ -50,7 +54,7 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
             <?php $hero_mobile_image = boblift_image_setting_url($slide['mobile_image'] ?? '', ''); ?>
             <picture class="contents">
                 <?php if ($hero_mobile_image !== '') : ?><source media="(max-width: 767px)" srcset="<?php echo esc_url($hero_mobile_image); ?>"><?php endif; ?>
-                <img class="boblift-home-hero-image absolute inset-0 h-full w-full object-cover object-[72%_center] lg:object-[right_20%]" <?php echo boblift_img_src(boblift_page_hero_image_setting($slide['image'] ?? [], $hero_default_images[$index] ?? $hero_default_images[0]), '(min-width: 1024px) 66vw, 100vw', 1600); ?> alt="<?php echo esc_attr((string) ($slide['image_alt'] ?? '')); ?>" decoding="async" <?php echo $index === 0 ? 'loading="eager" fetchpriority="high"' : 'fetchpriority="low" aria-hidden="true"'; ?> data-home-hero-image>
+                <img class="boblift-home-hero-image absolute inset-0 h-full w-full object-cover object-[72%_center] lg:object-[right_20%]" <?php echo boblift_img_src(boblift_page_hero_image_setting($slide['image'] ?? [], (string) ($slide['image_fallback'] ?? ($hero_default_images[$index] ?? $hero_default_images[0]))), '(min-width: 1024px) 66vw, 100vw', 1600); ?> alt="<?php echo esc_attr((string) ($slide['image_alt'] ?? '')); ?>" decoding="async" <?php echo $index === 0 ? 'loading="eager" fetchpriority="high"' : 'fetchpriority="low" aria-hidden="true"'; ?> data-home-hero-image>
             </picture>
             <?php if (($slide['video'] ?? '') !== '') : ?>
                 <?php // The film loads only when asked for: the play button (and the slide's main button) puts it in the image's place. ?>

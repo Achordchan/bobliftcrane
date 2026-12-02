@@ -2258,7 +2258,8 @@
         film.playsInline = true;
         film.dataset.homeHeroFilm = '';
         film.dataset.slide = slide;
-        film.className = 'absolute inset-0 z-[2] h-full w-full bg-black object-contain';
+        // On wide screens the photo runs under the text column; the film keeps to the part beside it so the text stays readable.
+        film.className = 'boblift-home-hero-film';
         media.appendChild(film);
       }
       overlay.classList.add('hidden');
