@@ -2227,7 +2227,8 @@
     const media = qs('.boblift-home-hero-media', hero);
     let touchStart = null;
     media?.addEventListener('touchstart', (event) => {
-      touchStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+      // Gestures on the event slide's film (its seek bar) are the player's, not a swipe to the next slide.
+      touchStart = event.touches.length === 1 && !event.target.closest?.('video') ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
     }, { passive: true });
     media?.addEventListener('touchend', (event) => {
       if (!touchStart) return;

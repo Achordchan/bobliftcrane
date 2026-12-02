@@ -6,9 +6,10 @@ $home_ui = function_exists('boblift_site_ui') ? boblift_site_ui('homePage') : []
 $hero = is_array($home['hero'] ?? null) ? $home['hero'] : [];
 $hero_text = static fn(string $key, string $fallback = ''): string => boblift_localized_static_text((string) ($hero[$key] ?? $fallback));
 $hero_slides = [];
-foreach ((is_array($hero['slides'] ?? null) ? $hero['slides'] : []) as $slide) {
+// Keyed by saved index, so an event slide's "keep" names the saved slides even when an empty one is skipped.
+foreach ((is_array($hero['slides'] ?? null) ? $hero['slides'] : []) as $saved_index => $slide) {
     if (is_array($slide) && trim((string) ($slide['title'] ?? '')) !== '') {
-        $hero_slides[] = array_map(static fn($value) => is_string($value) ? boblift_localized_static_text($value) : $value, $slide);
+        $hero_slides[$saved_index] = array_map(static fn($value) => is_string($value) ? boblift_localized_static_text($value) : $value, $slide);
     }
 }
 if ($hero_slides === []) {
@@ -16,11 +17,12 @@ if ($hero_slides === []) {
 }
 $hero_default_images = ['images/page-heroes/home-marine.webp', 'images/page-heroes/home-site.webp'];
 // Each saved slide's fallback photo follows its saved position, so it stays the same when an event slide is put first.
-foreach ($hero_slides as $index => $slide) {
-    $hero_slides[$index]['image_fallback'] = $hero_default_images[$index] ?? $hero_default_images[0];
+$hero_position = 0;
+foreach ($hero_slides as $saved_index => $slide) {
+    $hero_slides[$saved_index]['image_fallback'] = $hero_default_images[$hero_position++] ?? $hero_default_images[0];
 }
 // A time-limited first slide (a trade show film) leads while it is live, then the hero is back to the saved slides (inc/home-hero-event.php).
-$hero_slides = function_exists('boblift_home_hero_slides_with_event') ? boblift_home_hero_slides_with_event($hero_slides, $hero) : $hero_slides;
+$hero_slides = array_values(function_exists('boblift_home_hero_slides_with_event') ? boblift_home_hero_slides_with_event($hero_slides, $hero) : $hero_slides);
 $hero_count = count($hero_slides);
 $trust = $home['trust_bar'] ?? [];
 $about = $home['about'] ?? [];
