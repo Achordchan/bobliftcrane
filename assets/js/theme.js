@@ -3181,6 +3181,37 @@
     });
   };
   const turnstileFallbackOn = (form) => !!form?.querySelector('input[name="boblift_turnstile_unavailable"]');
+  // A page form whose check (class cf-turnstile) loaded but holds no answer when the visitor sends it: the check is still
+  // running, or its box died while the tab sat open for hours (Cloudflare's own background update failing, error 300030).
+  // Sent like that, the server turns it away and the page reloads without what was typed. So wait up to 3 seconds for an
+  // answer, then run the check again and wait up to 6 more; with still no answer the form goes without it
+  // (useTurnstileFallback). The whole wait stays under the 12 seconds after which the form alert script reports a
+  // send that never left as stuck. Resolves true: send now.
+  const awaitPageFormToken = (form) => {
+    const box = qs('.cf-turnstile', form);
+    const token = () => String(qs('input[name="cf-turnstile-response"]', form)?.value || '');
+    if (!box || turnstileFallbackOn(form) || !window.turnstile?.render || token()) return Promise.resolve(true);
+    const waitFor = (ms) => new Promise((resolve) => {
+      const started = Date.now();
+      const poll = window.setInterval(() => {
+        if (!token() && Date.now() - started < ms) return;
+        window.clearInterval(poll);
+        resolve(!!token());
+      }, 250);
+    });
+    return waitFor(3000).then((ready) => {
+      if (ready) return true;
+      try {
+        window.turnstile.reset(box);
+      } catch {
+        return false;
+      }
+      return waitFor(6000);
+    }).then((ready) => {
+      if (!ready) useTurnstileFallback(form);
+      return true;
+    });
+  };
   // The page forms' boxes are drawn by Cloudflare itself (class cf-turnstile), which calls this by name
   // (data-unsupported-callback) when it does not support the browser; that holds for every box on the page.
   window.bobliftTurnstileUnsupported = () => {
@@ -3964,7 +3995,7 @@
         // cannot load here, the form goes without it (useTurnstileFallback); if it now appears, the visitor completes it
         // and sends again, keeping what was typed.
         const checkMissing = !!qs('.cf-turnstile', form) && !window.turnstile?.render && !turnstileFallbackOn(form);
-        (checkMissing ? ensureTurnstileScript().then(() => false, () => { useTurnstileFallback(form); return true; }) : Promise.resolve(true))
+        (checkMissing ? ensureTurnstileScript().then(() => false, () => { useTurnstileFallback(form); return true; }) : awaitPageFormToken(form))
           .then((send) => {
             if (!send) {
               form.dataset.submitting = 'false';
