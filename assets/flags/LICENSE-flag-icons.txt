@@ -1,4 +1,4 @@
-Flags ar, au, bd, bh, by, ca, cl, co, cy, ec, eg, fj, gr, hn, ke, kw, kz, lb, ma, md, mm, mv, mx, my, nl, nz, pe, ph, qa, sd, sv, tj, tn, tt, ua, uy and uz
+Flags ar, au, bd, bh, by, ca, cl, co, cy, ec, eg, fj, gr, hn, ke, kw, kz, lb, ma, md, mm, mv, mx, my, nl, nz, pa, pe, ph, qa, sd, sv, tj, tn, tt, ua, uy and uz
 are the 4x3 SVGs of flag-icons 7.2.3 (https://github.com/lipis/flag-icons, https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/), unchanged.
 
 The MIT License (MIT)
