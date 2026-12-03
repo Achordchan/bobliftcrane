@@ -17,8 +17,10 @@ if (!defined('ABSPATH')) {
  * An item can instead correct a phrase: {"replace": "slew 360° continuously", "with": "slew 360°"}. Both are plain text
  * (no "<", ">" or quotes); "replace" must occur exactly once in page text (never inside a tag, attribute, comment,
  * script or style), not counting occurrences inside an occurrence of "with". When it no longer occurs and "with" does,
- * the item is already done and is skipped, so this too can be sent again safely. A "replace" item goes on its own: a
- * request that holds one and any other item is refused.
+ * the item is already done and is skipped, so this too can be sent again safely. "replace" items go on their own or
+ * only with other "replace" items: a request that mixes one with any other kind of item is refused, and so is a list
+ * whose items overlap (one item's "replace" or "with" contains another's "replace" or "with"). Each item of a list is
+ * checked and skipped as above, and the whole list is saved at once or not at all.
  *
  * An item can also swap an image for a newer copy in the media library: {"image": "/wp-content/uploads/2026/09/a.png",
  * "src": "/wp-content/uploads/2026/11/a-v2.png", "alt": "New alt text"}. "image" is the current src of exactly one
@@ -81,7 +83,7 @@ function boblift_register_rest_content_insert_field(): void
             return true;
         },
         'schema' => [
-            'description' => 'Write only: {"after": snippet, "html": html} adds html after the element holding the snippet; {"replace": text, "with": text} corrects a plain-text phrase; {"image": old src, "src": new src, "alt": text} swaps an image for another media library file; {"link": old href, "href": new href} points one link at another URL; {"video": old src, "src": new src, "poster": url} points one <video> at another file; {"picture": img src, "srcset": phone file, "width": w, "height": h} wraps one <img> in <picture> with a phone layout. One item or a list.',
+            'description' => 'Write only: {"after": snippet, "html": html} adds html after the element holding the snippet; {"replace": text, "with": text} corrects a plain-text phrase (alone, or in a list of non-overlapping "replace" items); {"image": old src, "src": new src, "alt": text} swaps an image for another media library file; {"link": old href, "href": new href} points one link at another URL; {"video": old src, "src": new src, "poster": url} points one <video> at another file; {"picture": img src, "srcset": phone file, "width": w, "height": h} wraps one <img> in <picture> with a phone layout. One item or a list.',
             'type' => ['object', 'array'],
             'context' => ['edit'],
         ],
@@ -233,8 +235,17 @@ function boblift_content_insert_apply(string $content, $value): string|WP_Error
     $inserts = is_array($value) && (array_key_exists('after', $value) || array_key_exists('replace', $value) || array_key_exists('image', $value) || array_key_exists('link', $value) || array_key_exists('video', $value) || array_key_exists('picture', $value)) ? [$value] : (array) $value;
     // A replacement or an image swap can remove what another item of the request checks for (its own "with", an
     // insertion's HTML, another swap's src), so a retry could not tell that item was done: such an item goes alone.
-    if (count($inserts) > 1 && array_filter($inserts, static fn($insert): bool => is_array($insert) && (array_key_exists('replace', $insert) || array_key_exists('image', $insert) || array_key_exists('link', $insert) || array_key_exists('video', $insert))) !== []) {
-        return new WP_Error('boblift_insert_replace', 'Send a "replace", "image", "link" or "video" item on its own, one per request.', ['status' => 400]);
+    // The exception is a list made only of "replace" items whose phrases do not overlap (boblift_content_insert_replaces_apart()):
+    // then no item can create, hide or remove another's "replace" or "with", and each one is still checked on its own.
+    $replaces = array_filter($inserts, static fn($insert): bool => is_array($insert) && array_key_exists('replace', $insert));
+    $replace_list = count($inserts) > 1 && count($replaces) === count($inserts);
+    if ($replace_list) {
+        $apart = boblift_content_insert_replaces_apart($inserts);
+        if (is_wp_error($apart)) {
+            return $apart;
+        }
+    } elseif (count($inserts) > 1 && array_filter($inserts, static fn($insert): bool => is_array($insert) && (array_key_exists('replace', $insert) || array_key_exists('image', $insert) || array_key_exists('link', $insert) || array_key_exists('video', $insert))) !== []) {
+        return new WP_Error('boblift_insert_replace', 'Send an "image", "link" or "video" item on its own, one per request, and "replace" items alone or only with other "replace" items.', ['status' => 400]);
     }
     // A picture item can wrap an <img> that an "after" item of the same request inserted, and then a retry would no longer
     // find that HTML and insert it again: picture items go only with other picture items.
@@ -319,6 +330,31 @@ function boblift_rest_save_content_insert(int $post_id, $value): string|WP_Error
         }
     }
     return new WP_Error('boblift_insert_busy', 'The item kept changing while the insertion was saved; try again.', ['status' => 409]);
+}
+
+/**
+ * Checks that the "replace" items of one request keep apart: no item's "replace" or "with" may contain another item's
+ * "replace" or "with". Otherwise one replacement could create, hide or remove what another item looks for, and a retry
+ * could no longer tell which items were done.
+ */
+function boblift_content_insert_replaces_apart(array $items): true|WP_Error
+{
+    $texts = array_map(static fn(array $item): array => [(string) ($item['replace'] ?? ''), (string) ($item['with'] ?? '')], array_values($items));
+    foreach ($texts as $i => $own) {
+        foreach ($texts as $j => $other) {
+            if ($i === $j) {
+                continue;
+            }
+            foreach ($own as $text) {
+                foreach ($other as $part) {
+                    if ($text !== '' && $part !== '' && str_contains($text, $part)) {
+                        return new WP_Error('boblift_insert_replace', sprintf('The "replace" items "%s" and "%s" overlap; send them in separate requests.', $texts[$i][0], $texts[$j][0]), ['status' => 400]);
+                    }
+                }
+            }
+        }
+    }
+    return true;
 }
 
 /** Replaces one plain-text phrase in page text, the way boblift_specs "replace" does for products. */
