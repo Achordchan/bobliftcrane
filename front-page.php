@@ -58,7 +58,12 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
                 <?php if ($hero_mobile_image !== '') : ?><source media="(max-width: 767px)" srcset="<?php echo esc_url($hero_mobile_image); ?>"><?php endif; ?>
                 <img class="boblift-home-hero-image absolute inset-0 h-full w-full object-cover object-[72%_center] lg:object-[right_20%]" <?php echo boblift_img_src(boblift_page_hero_image_setting($slide['image'] ?? [], (string) ($slide['image_fallback'] ?? ($hero_default_images[$index] ?? $hero_default_images[0]))), '(min-width: 1024px) 66vw, 100vw', 1600); ?> alt="<?php echo esc_attr((string) ($slide['image_alt'] ?? '')); ?>" decoding="async" <?php echo $index === 0 ? 'loading="eager" fetchpriority="high"' : 'fetchpriority="low" aria-hidden="true"'; ?> data-home-hero-image>
             </picture>
-            <?php if (($slide['video'] ?? '') !== '') : ?>
+            <?php if (($slide['link'] ?? '') !== '') : ?>
+                <?php // An event slide with a story: the play button leads to the story, where the film plays; the home page loads no film. ?>
+                <a class="boblift-home-hero-play group absolute inset-0 z-[1] grid place-items-center<?php echo $index > 0 ? ' hidden' : ''; ?>" href="<?php echo esc_url((string) $slide['link']); ?>" aria-label="<?php echo esc_attr((string) (($slide['primary_label'] ?? '') ?: $slide['title'])); ?>" data-home-hero-play="<?php echo esc_attr((string) $index); ?>">
+                    <span class="grid size-14 place-items-center rounded-sm bg-white/90 text-[#071f42] shadow-card transition group-hover:bg-white md:size-16"><?php echo boblift_icon('play', 'h-6 w-6'); ?></span>
+                </a>
+            <?php elseif (($slide['video'] ?? '') !== '') : ?>
                 <?php // The film loads only when asked for: the play button (and the slide's main button) puts it in the image's place. ?>
                 <button class="boblift-home-hero-play absolute inset-0 z-[1] grid place-items-center<?php echo $index > 0 ? ' hidden' : ''; ?>" type="button" aria-label="<?php echo esc_attr((string) (($slide['primary_label'] ?? '') ?: $slide['title'])); ?>" data-home-hero-play="<?php echo esc_attr((string) $index); ?>" data-video-src="<?php echo esc_url((string) $slide['video']); ?>">
                     <span class="grid size-14 place-items-center rounded-sm bg-white/90 text-[#071f42] shadow-card transition hover:bg-white md:size-16"><?php echo boblift_icon('play', 'h-6 w-6'); ?></span>
@@ -95,7 +100,9 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
                         <<?php echo $heading_tag; ?><?php echo $index === 0 && $hero_label === '' ? ' id="home-hero-title"' : ''; ?> class="mt-3 text-[clamp(2.1rem,4vw,4.5rem)] font-black leading-[1.02] tracking-[-0.02em] text-[#0B1B33] [text-wrap:balance] [word-break:auto-phrase]"><?php echo esc_html((string) $slide['title']); ?></<?php echo $heading_tag; ?>>
                         <p class="mt-5 text-base font-normal leading-7 text-slate-600 empty:hidden [word-break:auto-phrase] max-sm:hidden md:text-lg md:leading-8"><?php echo esc_html((string) preg_replace('/(\d)\s+(t|kg|m²)(?![\p{L}\d])/u', "$1\u{00A0}$2", (string) ($slide['text'] ?? ''))); ?></p>
                         <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-                            <?php if (($slide['video'] ?? '') !== '') : ?>
+                            <?php if (($slide['link'] ?? '') !== '') : ?>
+                                <a class="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-navy px-6 text-sm font-black text-white transition hover:bg-[#0b2d5b]" href="<?php echo esc_url((string) $slide['link']); ?>"><?php echo boblift_icon('play', 'h-4 w-4'); ?><?php echo esc_html((string) (($slide['primary_label'] ?? '') ?: $slide['title'])); ?><?php echo boblift_icon('arrow-right', 'h-4 w-4 rtl:-scale-x-100'); ?></a>
+                            <?php elseif (($slide['video'] ?? '') !== '') : ?>
                                 <button class="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-navy px-6 text-sm font-black text-white transition hover:bg-[#0b2d5b]" type="button" data-home-hero-play-button="<?php echo esc_attr((string) $index); ?>"><?php echo boblift_icon('play', 'h-4 w-4'); ?><?php echo esc_html((string) (($slide['primary_label'] ?? '') ?: $slide['title'])); ?></button>
                             <?php else : ?>
                                 <a class="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-navy px-6 text-sm font-black text-white transition hover:bg-[#0b2d5b]" href="<?php echo esc_url(boblift_url((string) (($slide['primary_href'] ?? '') ?: '/products'))); ?>"><?php echo esc_html((string) (($slide['primary_label'] ?? '') ?: boblift_localized_static_text('View Products'))); ?><?php echo boblift_icon('arrow-right', 'h-4 w-4'); ?></a>
