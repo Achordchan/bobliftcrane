@@ -108,9 +108,41 @@ function boblift_register_feedback_record_meta(): void
             'auth_callback' => static fn($allowed, $meta_key, $post_id): bool => current_user_can('edit_post', (int) $post_id),
         ]);
     }
+    // The product an entry shows on (_related_product, one English product ID per value, as the edit screen saves it), so a
+    // new entry reaches its product page's "Customer Feedback" block without the edit screen. Checked before saving below.
+    register_post_meta('feedback', '_related_product', [
+        'type' => 'string',
+        'single' => false,
+        'show_in_rest' => true,
+        'sanitize_callback' => static fn($value): string => (string) absint($value),
+        'auth_callback' => static fn($allowed, $meta_key, $post_id): bool => current_user_can('edit_post', (int) $post_id),
+    ]);
     add_post_type_support('feedback', 'custom-fields');
 }
 add_action('init', 'boblift_register_feedback_record_meta', 20);
+
+/** Refuses an entry whose _related_product is not a list of English product IDs, before anything is saved. */
+function boblift_validate_feedback_related_product(stdClass|WP_Error $prepared, WP_REST_Request $request): stdClass|WP_Error
+{
+    $meta = $request->get_param('meta');
+    if (is_wp_error($prepared) || !is_array($meta) || !array_key_exists('_related_product', $meta)) {
+        return $prepared;
+    }
+    $error = static fn(string $why): WP_Error => new WP_Error('rest_invalid_param', '_related_product: ' . $why, ['status' => 400]);
+    if (!is_array($meta['_related_product'])) {
+        return $error('expected an array of English product IDs.');
+    }
+    foreach ($meta['_related_product'] as $id) {
+        if (!is_numeric($id) || get_post_type((int) $id) !== 'product') {
+            return $error($id . ' is not a product.');
+        }
+        if (function_exists('pll_get_post_language') && (pll_get_post_language((int) $id) ?: 'en') !== 'en') {
+            return $error($id . ' is a translation; send the English product ID.');
+        }
+    }
+    return $prepared;
+}
+add_filter('rest_pre_insert_feedback', 'boblift_validate_feedback_related_product', 10, 2);
 
 // Core REST returns registered meta whatever the post password, so a protected entry keeps its gallery and record out of
 // responses for anyone who cannot edit it, as protected cases, products and pages do (inc/case-rest.php).
