@@ -2242,8 +2242,9 @@
   });
 
   // The home hero's event slide (inc/home-hero-event.php): its film loads only when the play button or the slide's main
-  // button is pressed, then plays in the photo's place with the carousel stopped.
-  qsa('[data-home-hero-play], [data-home-hero-play-button]').forEach((button) => {
+  // button is pressed, then plays in the photo's place with the carousel stopped. A slide that links to its story is a
+  // plain link (an <a> without data-video-src) and is left alone.
+  qsa('[data-home-hero-play][data-video-src], [data-home-hero-play-button]').forEach((button) => {
     button.addEventListener('click', () => {
       const hero = button.closest('.boblift-home-hero');
       const media = hero && qs('.boblift-home-hero-media', hero);

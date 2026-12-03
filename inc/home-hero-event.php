@@ -13,23 +13,26 @@ if (!defined('ABSPATH')) {
  * core routes. Send it on its own with the page id: the page itself is saved unchanged.
  *
  * Read: {"event": {...}, "live": true}. Write {"event": null} to remove it, or
- * {"event": {"tab": "bauma 2026", "tab_short": "", "title": "...", "text": "...", "button_label": "Play the video",
+ * {"event": {"tab": "bauma 2026", "tab_short": "", "title": "...", "text": "...", "button_label": "Watch the recap",
+ *            "link": "/bauma-china-2026-bob-lift-cranes.html#bauma-recap",
  *            "video_src": "https://videos.files.wordpress.com/.../film.mp4", "poster": 24334, "poster_alt": "...",
  *            "starts_on": "", "ends_on": "2026-12-31", "keep": [1, 0], "tabs_short": ["Truck", "Marine"]}}
- * "poster" is a media library id or an image URL. "keep" lists the indexes of the saved slides to show after it (empty:
+ * It needs "title" and at least one of "link" and "video_src". "poster" is a media library id or an image URL. "keep" lists the indexes of the saved slides to show after it (empty:
  * all of them). "tabs_short" gives the kept slides shorter tab words for phones, in the order of "keep", so three tabs
  * stay on one line each; "tab_short" does the same for the event's own tab. Dates are Y-m-d in China time, both optional.
  *
- * The event slide's image carries a play button and its main button plays the film in place of the image (never on its
- * own: the film loads only when asked for).
+ * With a "link" (the event's story, where its film plays), the slide is only a picture: its play button and its main
+ * button both lead there, and the home page loads no film at all. A path without a language prefix gets the page's own.
+ * Without one, the image's play button and the main button play "video_src" in place of the image (never on its own:
+ * the film loads only when asked for).
  */
 
 function boblift_home_hero_event_text_keys(): array
 {
-    return ['tab', 'tab_short', 'title', 'text', 'button_label', 'video_src', 'poster_alt', 'starts_on', 'ends_on'];
+    return ['tab', 'tab_short', 'title', 'text', 'button_label', 'link', 'video_src', 'poster_alt', 'starts_on', 'ends_on'];
 }
 
-/** The event to show now, or null: it needs its title, its film and today inside its dates. */
+/** The event to show now, or null: it needs its title, its story or its film, and today inside its dates. */
 function boblift_home_hero_live_event(array $hero): ?array
 {
     $event = is_array($hero['event'] ?? null) ? $hero['event'] : [];
@@ -37,7 +40,7 @@ function boblift_home_hero_live_event(array $hero): ?array
     foreach (boblift_home_hero_event_text_keys() as $key) {
         $clean[$key] = trim((string) ($event[$key] ?? ''));
     }
-    if ($clean['title'] === '' || $clean['video_src'] === '' || !boblift_notice_live($clean['starts_on'], $clean['ends_on'])) {
+    if ($clean['title'] === '' || ($clean['link'] === '' && $clean['video_src'] === '') || !boblift_notice_live($clean['starts_on'], $clean['ends_on'])) {
         return null;
     }
     $clean['poster'] = $event['poster'] ?? '';
@@ -48,7 +51,8 @@ function boblift_home_hero_live_event(array $hero): ?array
 
 /**
  * The slides the hero shows now: the saved ones, or, while an event is live, the event first and then the kept ones.
- * An event slide carries "video" (the film) and "image" (the poster); tab_short is set where phones get shorter words.
+ * An event slide carries "image" (the poster) and "link" (its story) or "video" (the film); tab_short is set where phones
+ * get shorter words.
  */
 function boblift_home_hero_slides_with_event(array $slides, array $hero): array
 {
@@ -77,7 +81,8 @@ function boblift_home_hero_slides_with_event(array $slides, array $hero): array
         'primary_label' => $event['button_label'],
         'image' => $image,
         'image_alt' => $event['poster_alt'],
-        'video' => $event['video_src'],
+        'link' => $event['link'] !== '' ? boblift_url($event['link']) : '',
+        'video' => $event['link'] !== '' ? '' : $event['video_src'],
     ];
     return array_merge([$first], $kept);
 }
@@ -90,7 +95,11 @@ function boblift_home_hero_event_clean(mixed $event): array|WP_Error
     }
     $clean = [];
     foreach (boblift_home_hero_event_text_keys() as $key) {
-        $value = trim($key === 'video_src' ? esc_url_raw((string) ($event[$key] ?? '')) : sanitize_text_field((string) ($event[$key] ?? '')));
+        $raw = (string) ($event[$key] ?? '');
+        if ($key === 'link' && trim($raw) !== '' && !preg_match('#^(https?://|/)#i', trim($raw))) {
+            return new WP_Error('boblift_home_hero_event_invalid', '"link" is a full https:// address or a path starting with /.', ['status' => 400]);
+        }
+        $value = trim(in_array($key, ['video_src', 'link'], true) ? esc_url_raw(trim($raw)) : sanitize_text_field($raw));
         if (in_array($key, ['starts_on', 'ends_on'], true) && $value !== '') {
             $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
             if (!$date || $date->format('Y-m-d') !== $value) {
@@ -99,8 +108,8 @@ function boblift_home_hero_event_clean(mixed $event): array|WP_Error
         }
         $clean[$key] = $value;
     }
-    if ($clean['title'] === '' || $clean['video_src'] === '') {
-        return new WP_Error('boblift_home_hero_event_invalid', '"title" and "video_src" are needed; send "event": null to remove the slide.', ['status' => 400]);
+    if ($clean['title'] === '' || ($clean['link'] === '' && $clean['video_src'] === '')) {
+        return new WP_Error('boblift_home_hero_event_invalid', '"title" and "link" or "video_src" are needed; send "event": null to remove the slide.', ['status' => 400]);
     }
     $poster = $event['poster'] ?? '';
     $clean['poster'] = is_numeric($poster) ? max(0, (int) $poster) : esc_url_raw(trim((string) $poster));
