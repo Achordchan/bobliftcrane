@@ -129,8 +129,11 @@ $lists = [
     'list sent again' => ['<p>Lifts 10,000 mm or 11,500 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], '<p>Lifts 10,000 mm or 11,500 mm.</p>'],
     'half done before' => ['<p>Lifts 10,000 mm or 11,000 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], '<p>Lifts 10,000 mm or 11,500 mm.</p>'],
     'one item missing' => ['<p>Lifts 9,500 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], 'boblift_specs_replace'],
-    'chain refused' => ['<p>216 and 200</p>', [['replace' => '216', 'with' => '200'], ['replace' => '200', 'with' => '190']], 'boblift_insert_replace'],
+    'chain refused' => ['<p>216 kN</p>', [['replace' => '216', 'with' => '200'], ['replace' => '200', 'with' => '190']], 'boblift_insert_replace'],
     'nested refused' => ['<p>a 10 t truck</p>', [['replace' => 'a 10 t truck', 'with' => 'an 8 to 10 t truck'], ['replace' => '10 t', 'with' => '12 t']], 'boblift_insert_replace'],
+    'partial overlap refused' => ['<p>Max reach 10 m.</p>', [['replace' => 'Max reach', 'with' => 'Working reach'], ['replace' => 'reach 10 m', 'with' => 'radius 12 m']], 'boblift_insert_replace'],
+    'shared words kept apart' => ['<p>5–7 t and 10 t</p>', [['replace' => '5–7 t', 'with' => '7 t'], ['replace' => '10 t', 'with' => '8–10 t']], '<p>7 t and 8–10 t</p>'],
+    'shared words sent again' => ['<p>7 t and 8–10 t</p>', [['replace' => '5–7 t', 'with' => '7 t'], ['replace' => '10 t', 'with' => '8–10 t']], '<p>7 t and 8–10 t</p>'],
     'with another kind refused' => ['<p>A 9,500 mm</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['after' => 'A', 'html' => '<p>N</p>']], 'boblift_insert_replace'],
 ];
 foreach ($lists as $name => [$content, $items, $want]) {
