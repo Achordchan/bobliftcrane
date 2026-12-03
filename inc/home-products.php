@@ -540,7 +540,7 @@ function boblift_home_family_photos(): array
         ],
         'marine-crane' => [
             'image' => 'images/home-families/marine-crane-sq5za3t-knuckle-boom-workboat-egypt.webp',
-            'position' => '50% 62%',
+            'position' => '50% 45%',
             'alt' => "A BOB-LIFT SQ5ZA3T knuckle boom marine crane folded on the aft deck of a customer's harbour workboat in Egypt",
         ],
         'forklift-fly-jib-cranes' => [
