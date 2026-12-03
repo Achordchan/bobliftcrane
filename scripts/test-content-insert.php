@@ -82,6 +82,8 @@ if ($wp_core !== '') {
     }
 }
 require dirname(__DIR__) . '/inc/rest-content-insert.php';
+// The plain-text replacement that "replace" items share with boblift_specs.
+require_once dirname(__DIR__) . '/inc/rest-product-specs.php';
 
 $cases = [
     'classic paragraph' => ['<p>A.</p> <p>● Notes - z.</p> <p><br></p>', 'Notes - z.', "<p>A.</p> <p>● Notes - z.</p>\n<p>N</p> <p><br></p>"],
@@ -120,6 +122,27 @@ $once = boblift_content_insert_apply('<p>A</p>', $value);
 if (boblift_content_insert_apply($once, $value) !== $once || !str_contains($once, '&amp;b=2')) {
     $failed++;
     echo "FAIL filtered repeat\n  got: " . json_encode($once) . "\n";
+}
+// Lists of "replace" items: [content, items, wanted content or error code].
+$lists = [
+    'two replacements' => ['<p>Lifts 9,500 mm or 11,000 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], '<p>Lifts 10,000 mm or 11,500 mm.</p>'],
+    'list sent again' => ['<p>Lifts 10,000 mm or 11,500 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], '<p>Lifts 10,000 mm or 11,500 mm.</p>'],
+    'half done before' => ['<p>Lifts 10,000 mm or 11,000 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], '<p>Lifts 10,000 mm or 11,500 mm.</p>'],
+    'one item missing' => ['<p>Lifts 9,500 mm.</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['replace' => '11,000 mm', 'with' => '11,500 mm']], 'boblift_specs_replace'],
+    'chain refused' => ['<p>216 kN</p>', [['replace' => '216', 'with' => '200'], ['replace' => '200', 'with' => '190']], 'boblift_insert_replace'],
+    'nested refused' => ['<p>a 10 t truck</p>', [['replace' => 'a 10 t truck', 'with' => 'an 8 to 10 t truck'], ['replace' => '10 t', 'with' => '12 t']], 'boblift_insert_replace'],
+    'partial overlap refused' => ['<p>Max reach 10 m.</p>', [['replace' => 'Max reach', 'with' => 'Working reach'], ['replace' => 'reach 10 m', 'with' => 'radius 12 m']], 'boblift_insert_replace'],
+    'shared words kept apart' => ['<p>5–7 t and 10 t</p>', [['replace' => '5–7 t', 'with' => '7 t'], ['replace' => '10 t', 'with' => '8–10 t']], '<p>7 t and 8–10 t</p>'],
+    'shared words sent again' => ['<p>7 t and 8–10 t</p>', [['replace' => '5–7 t', 'with' => '7 t'], ['replace' => '10 t', 'with' => '8–10 t']], '<p>7 t and 8–10 t</p>'],
+    'with another kind refused' => ['<p>A 9,500 mm</p>', [['replace' => '9,500 mm', 'with' => '10,000 mm'], ['after' => 'A', 'html' => '<p>N</p>']], 'boblift_insert_replace'],
+];
+foreach ($lists as $name => [$content, $items, $want]) {
+    $got = boblift_content_insert_apply($content, $items);
+    $got = is_wp_error($got) ? $got->code : $got;
+    if ($got !== $want) {
+        $failed++;
+        echo "FAIL replace list: {$name}\n  want: " . json_encode($want) . "\n  got:  " . json_encode($got) . "\n";
+    }
 }
 // Image swaps: [content, item, wanted content or error code].
 $new = '/wp-content/uploads/new/b.png';
@@ -239,5 +262,5 @@ if ($images) {
         echo "FAIL image: subdirectory home\n  got:  " . json_encode(is_wp_error($got) ? $got->code : $got) . "\n";
     }
 }
-echo $failed ? "{$failed} failed\n" : (count($cases) + count($images) + $extra + 1) . " passed\n";
+echo $failed ? "{$failed} failed\n" : (count($cases) + count($lists) + count($images) + $extra + 1) . " passed\n";
 exit($failed ? 1 : 0);

@@ -20,6 +20,9 @@ if (!defined('ABSPATH')) {
  *   "relabel": [{"label": "Winch", "to": {"ar": "الونش"}}] renames the row with that English label in the translations named
  *              in "to" (not "en": English labels name the rows and feed the list filters). A translation whose row
  *              already has that label is left as it is.
+ *   "remove":  [{"label": "Rated Flow"}] deletes the row with that English label from every language. A label that is
+ *              no longer in the English table is already removed and is skipped; a request that would leave the table
+ *              with no rows is refused.
  *   "replace": {"en": [{"from": "continuous 360° slewing", "to": "360° slewing", "in": "content"}], "zh": [...]} replaces
  *              plain text in that language's body ("in": "content", the default), excerpt ("excerpt"), SEO description
  *              ("seo_description") or short description ("short_description", the summary beside the gallery). "from" and "to" are plain text (no "<", ">" or quotes), "to" is not empty, and "from" must
@@ -30,7 +33,7 @@ if (!defined('ABSPATH')) {
  *              English table has no rows (an emptied table cannot take "set" or "insert", which name rows). A map
  *              {"en": [...], "es": [...], ...} also fills the named translations, each only while its own table is
  *              empty. Every translation, given or kept, must follow the English rows row for row
- *              (boblift_spec_rows_aligned()). Cannot be combined with "set", "insert" or "relabel". Sending it again once the
+ *              (boblift_spec_rows_aligned()). Cannot be combined with "set", "insert", "relabel" or "remove". Sending it again once the
  *              tables hold exactly these rows does nothing.
  * Only the field itself may be sent: a request with any other parameter is refused before anything is saved.
  *
@@ -68,7 +71,7 @@ function boblift_register_rest_product_specs_field(): void
             return true;
         },
         'schema' => [
-            'description' => 'Spec tables by language; on the English product, write {"set", "insert", "relabel", "replace"} to change every language.',
+            'description' => 'Spec tables by language; on the English product, write {"set", "insert", "relabel", "remove", "replace"} to change every language.',
             'type' => 'object',
             'context' => ['edit'],
         ],
@@ -173,7 +176,7 @@ function boblift_product_specs_row_index(array $english_rows, string $label): in
 }
 
 /**
- * Works out the new spec table of every language from the "set", "insert" and "relabel" items. Returns language => rows (only
+ * Works out the new spec table of every language from the "set", "insert", "relabel" and "remove" items. Returns language => rows (only
  * languages whose table changes), or an error when an item cannot be applied to every language.
  */
 function boblift_product_specs_plan_rows(array $tables, array $value): array|WP_Error
@@ -248,6 +251,26 @@ function boblift_product_specs_plan_rows(array $tables, array $value): array|WP_
                 return new WP_Error('boblift_specs_relabel', sprintf('The %s table already has another row labelled "%s".', $language, $text), ['status' => 400]);
             }
             $new[$language][$index]['label'] = $text;
+        }
+    }
+    foreach ((array) ($value['remove'] ?? []) as $item) {
+        $label = is_array($item) ? trim((string) ($item['label'] ?? '')) : '';
+        if ($label === '') {
+            return new WP_Error('boblift_specs_remove', '"remove" needs an English "label".', ['status' => 400]);
+        }
+        $matches = array_filter($new['en'], static fn($row): bool => is_array($row) && trim((string) ($row['label'] ?? '')) === $label);
+        if ($matches === []) {
+            continue;
+        }
+        $index = boblift_product_specs_row_index($new['en'], $label);
+        if (is_wp_error($index)) {
+            return $index;
+        }
+        if (count($new['en']) === 1) {
+            return new WP_Error('boblift_specs_remove', sprintf('Removing "%s" would leave the table with no rows.', $label), ['status' => 400]);
+        }
+        foreach (array_keys($new) as $language) {
+            array_splice($new[$language], $index, 1);
         }
     }
     return array_filter($new, static fn(array $rows, string $language): bool => $rows !== $tables[$language], ARRAY_FILTER_USE_BOTH);
@@ -545,12 +568,13 @@ function boblift_product_specs_plan(int $product_id, array $value): array|WP_Err
         $spec_meta[$language] = boblift_product_specs_meta_row($id, '_specs');
         $tables[$language] = array_values((array) boblift_decode_meta($spec_meta[$language]['value'] ?? '', []));
     }
+    $row_items = isset($value['set']) || isset($value['insert']) || isset($value['relabel']) || isset($value['remove']);
     if (isset($value['restore'])) {
-        $rows = isset($value['set']) || isset($value['insert']) || isset($value['relabel'])
-            ? new WP_Error('boblift_specs_restore', '"restore" cannot be combined with "set", "insert" or "relabel".', ['status' => 400])
+        $rows = $row_items
+            ? new WP_Error('boblift_specs_restore', '"restore" cannot be combined with "set", "insert", "relabel" or "remove".', ['status' => 400])
             : boblift_product_specs_plan_restore($tables, $value['restore']);
     } else {
-        $rows = isset($value['set']) || isset($value['insert']) || isset($value['relabel']) ? boblift_product_specs_plan_rows($tables, $value) : [];
+        $rows = $row_items ? boblift_product_specs_plan_rows($tables, $value) : [];
     }
     if (is_wp_error($rows)) {
         return $rows;
