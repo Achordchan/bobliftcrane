@@ -1054,7 +1054,11 @@ function boblift_image_fit_save(): void
     }
 }
 
-function boblift_product_from_post(WP_Post $post): array
+/**
+ * A product's data from its post. $with_content false leaves the rendered body out ('content' is ''): running the_content
+ * is the slowest part, and a product card (related products, lists) never shows the body.
+ */
+function boblift_product_from_post(WP_Post $post, bool $with_content = true): array
 {
     $timing_started = microtime(true);
     $terms = get_the_terms($post, 'product_category');
@@ -1131,7 +1135,7 @@ function boblift_product_from_post(WP_Post $post): array
     }
     $short_description = boblift_localize_product_text_fragments($short_description);
     $features = boblift_correct_optional_lmi_features(boblift_localize_product_text_fragments(boblift_decode_meta(get_post_meta($post->ID, '_features', true), [])), boblift_product_post_language($post));
-    $content = post_password_required($post) ? '' : boblift_localize_product_text_fragments(apply_filters('the_content', $post->post_content));
+    $content = !$with_content || post_password_required($post) ? '' : boblift_localize_product_text_fragments(apply_filters('the_content', $post->post_content));
     // Hide English copy left untranslated on the Japanese and Chinese sites; English pages keep it.
     $content_language = function_exists('boblift_current_language_slug') ? boblift_current_language_slug() : '';
     if (is_string($content) && !in_array($content_language, ['', 'en'], true) && boblift_text_has_untranslated_english($content)) {
@@ -1712,7 +1716,8 @@ function boblift_build_all_products(bool $include_legacy): array
     ];
     $query = new WP_Query($include_legacy ? $args : boblift_without_legacy($args));
     if ($query->have_posts()) {
-        return array_map('boblift_product_from_post', $query->posts);
+        // Lists and cards never show a product's body (only its own page does), so it is not rendered here.
+        return array_map(static fn(WP_Post $post): array => boblift_product_from_post($post, false), $query->posts);
     }
     // Every published product is a previous model: the current range is empty, not the seed catalog.
     if (!$include_legacy && (new WP_Query(['post_type' => 'product', 'post_status' => 'publish', 'posts_per_page' => 1, 'fields' => 'ids', 'no_found_rows' => true]))->have_posts()) {
@@ -2000,7 +2005,7 @@ function boblift_feedback_card_view(array $item): array
     $id = (int) ($item['id'] ?? 0);
     if (!isset($titles[$id])) {
         $product = function_exists('boblift_item_related_products') ? (boblift_item_related_products($id, 1)[0] ?? null) : null;
-        $titles[$id] = $product instanceof WP_Post && function_exists('boblift_series_card_view') ? trim((string) boblift_series_card_view(boblift_product_from_post($product))['full_title']) : '';
+        $titles[$id] = $product instanceof WP_Post && function_exists('boblift_series_card_view') ? trim((string) boblift_series_card_view(boblift_product_from_post($product, false))['full_title']) : '';
     }
     $model = trim((string) ($item['model'] ?? ''));
     $title = $titles[$id] !== '' ? $titles[$id] : $model;

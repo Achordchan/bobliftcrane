@@ -1,4 +1,5 @@
 <?php
+boblift_timing(boblift_timing_scope() . ':template_start');
 $queried_product = boblift_series_capturing() ? get_post() : get_queried_object();
 if ($queried_product instanceof WP_Post && $queried_product->post_type === 'product' && post_password_required($queried_product)) {
     // Protected product: only the standard WordPress password form, before any specification, drawing or image is read.
@@ -10,6 +11,7 @@ if ($queried_product instanceof WP_Post && $queried_product->post_type === 'prod
 if (!boblift_series_capturing()) {
     get_header();
 }
+boblift_timing(boblift_timing_scope() . ':header_done');
 // The routed product is already the one for this language; a slug lookup could return the English product it shares a slug with.
 $product = $queried_product instanceof WP_Post && $queried_product->post_type === 'product' && $queried_product->post_status === 'publish'
     ? boblift_product_from_post($queried_product)
@@ -35,6 +37,7 @@ $series_page = $series_member && (boblift_series_capturing() || !empty($series_m
 $image_url = static function (string $image): string {
     return str_starts_with($image, 'http') ? $image : boblift_asset($image);
 };
+boblift_timing(boblift_timing_scope() . ':h_main_image');
 $main_image = boblift_product_image($product);
 // A page that covers several versions (SQ2Z-E: SQ2Z-EM and SQ2Z-ER) asks for the chosen one: the quote buttons, WhatsApp and
 // mail name it, and the version choice under the title changes it (inc/model-names.php, assets/js/theme.js).
@@ -59,8 +62,10 @@ $inquiry_products_payload = wp_json_encode([$inquiry_product_item], JSON_UNESCAP
 $inquiry_product_slug = (string) ($product['slug'] ?? '');
 $inquiry_url = $product['inquiry_url'] ?? boblift_url('/contact.html#inquiry');
 $contact_url = boblift_url('/contact');
+boblift_timing(boblift_timing_scope() . ':h_ui');
 $ui = boblift_site_ui('productDetail');
 // The hero downloads this product's own catalog, else the brochure of its range.
+boblift_timing(boblift_timing_scope() . ':h_pdf');
 $hero_pdf_url = boblift_product_catalog_url($product);
 $hero_pdf_file = '';
 $hero_pdf_size = '';
@@ -74,6 +79,7 @@ if ($hero_pdf_url === '') {
 }
 $hero_pdf_label = boblift_localized_static_text('Download PDF');
 // WhatsApp inquiry with the model and page link filled in.
+boblift_timing(boblift_timing_scope() . ':h_contact');
 $hero_whatsapp_href = '';
 $hero_whatsapp_number = (string) (boblift_contact_settings()['whatsappNumber'] ?? '');
 if ($hero_whatsapp_number !== '') {
@@ -102,6 +108,7 @@ if ($series_page) {
         $inquiry_product_slug = (string) ($inquiry_product_item['slug'] ?? '');
     }
 }
+boblift_timing(boblift_timing_scope() . ':h_specs');
 $specs = $product['specs'] ?? [];
 $features = $product['features'] ?? [];
 if (!$features) {
@@ -123,6 +130,7 @@ $hero_specs = array_slice(array_values(array_filter($specs, static fn($spec): bo
 if ($series_page) {
     $hero_specs = boblift_series_hero_figures(boblift_series_product_figures((int) $series_member['en_id'])) ?: $hero_specs;
 }
+boblift_timing(boblift_timing_scope() . ':h_review');
 $review_status = (string) ($product['parameter_review_status'] ?? 'verified-from-source');
 $review_status_labels = is_array($ui['statusLabels'] ?? null) ? $ui['statusLabels'] : [];
 $review_status_label = (string) ($review_status_labels[$review_status] ?? ($review_status_labels['verified-from-source'] ?? 'Verified from source'));
@@ -141,10 +149,12 @@ $technical_specs = array_values(array_filter(array_merge(
     $hero_model !== '' ? [['label' => (string) ($ui['specLabels']['model'] ?? 'Model'), 'value' => $hero_model]] : [],
     $specs
 ), static fn($spec): bool => is_array($spec) && trim((string) ($spec['label'] ?? '')) !== '' && trim((string) ($spec['value'] ?? '')) !== ''));
+boblift_timing(boblift_timing_scope() . ':h_drawings');
 $drawings = array_values(array_filter($product['drawings'] ?? [], static fn($drawing): bool => is_array($drawing) && ($drawing['image'] ?? '') !== ''));
 $brochure_features = get_post_meta((int) ($product['id'] ?? 0), '_features_source', true) === 'brochure'
     ? array_values(array_filter($product['features'] ?? [], static fn($feature): bool => is_array($feature) && trim((string) ($feature['title'] ?? '')) !== ''))
     : [];
+boblift_timing(boblift_timing_scope() . ':h_gallery');
 $gallery = array_values(array_filter($product['gallery'] ?? []));
 if (!$gallery) {
     $gallery = [$main_image];
@@ -174,6 +184,7 @@ $gallery_items = $photo_items;
 if (!$gallery_items) {
     $gallery_items = [['image' => $main_image, 'label' => (string) ($ui['mainProductViewLabel'] ?? 'Main product view')]];
 }
+boblift_timing(boblift_timing_scope() . ':h_hotspots');
 $hotspot_labels = is_array($ui['hotspotLabels'] ?? null) ? $ui['hotspotLabels'] : ['Telescopic Boom', 'Hydraulic Cylinder', 'Outriggers', 'Control System', 'Slewing Mechanism', 'Truck Mounting Base'];
 $default_hotspot_positions = [[58, 18], [65, 36], [48, 85], [66, 55]];
 $hotspots = [];
@@ -191,6 +202,7 @@ if (!$hotspots) {
         $hotspots[] = ['label' => (string) $label, 'x' => $position[0], 'y' => $position[1]];
     }
 }
+boblift_timing(boblift_timing_scope() . ':h_hero_image');
 $hero_image = $main_image;
 // Cut-out product images float on the hero; a site photo (factory or brochure) sits in a framed card
 // instead, without the part hotspots that are positioned for cut-outs.
@@ -215,6 +227,7 @@ $hero_spec_parts = static function (string $value): array {
     }
     return [$value, ''];
 };
+boblift_timing(boblift_timing_scope() . ':h_hero_gallery');
 $hero_gallery_items = [];
 $hero_gallery_seen = [];
 $add_hero_gallery_item = static function (string $image, string $label) use (&$hero_gallery_items, &$hero_gallery_seen): void {
@@ -230,12 +243,14 @@ foreach ($gallery_items as $item) {
     $add_hero_gallery_item((string) ($item['image'] ?? ''), (string) ($item['label'] ?? ($ui['productPhotoLabel'] ?? 'Product photo')));
 }
 // Photos saved as colour variants (_color_variants) join the gallery with their labels, so they stay reachable now that the colour switcher is gone.
+boblift_timing(boblift_timing_scope() . ':h_colors');
 foreach (boblift_decode_meta(get_post_meta((int) ($product['id'] ?? 0), '_color_variants', true), []) as $variant) {
     if (!is_array($variant)) continue;
     $variant_image = trim((string) ($variant['image'] ?? $variant['url'] ?? ''));
     if ($variant_image === '') continue;
     $add_hero_gallery_item(preg_match('#^(https?:)?//#i', $variant_image) || str_starts_with($variant_image, '/') ? $variant_image : boblift_asset($variant_image), trim((string) boblift_localize_product_text_fragments((string) ($variant['label'] ?? ''))) ?: (string) ($ui['productPhotoLabel'] ?? 'Product photo'));
 }
+boblift_timing(boblift_timing_scope() . ':h_faqs');
 $faqs = is_array($ui['faqItems'] ?? null) ? $ui['faqItems'] : [];
 $faqs = array_values(array_filter(array_map(static function ($faq): ?array {
     if (!is_array($faq)) return null;
@@ -337,15 +352,19 @@ if (is_array($related_terms) && $related_terms) {
     usort($related_ids, static fn(int $a, int $b): int => (abs($capacities[$a] - $own_capacity) <=> abs($capacities[$b] - $own_capacity)) ?: ($a <=> $b));
     $related_ids = array_slice($related_ids, 0, 4);
     usort($related_ids, static fn(int $a, int $b): int => ($capacities[$a] <=> $capacities[$b]) ?: ($a <=> $b));
-    foreach ($related_ids as $related_id) {
-        $related_products[] = boblift_product_from_post(get_post($related_id));
+    // The cards show the title, picture and figures, never the body, so the body is not rendered for them. A series page
+    // prints the section once, after its configurations' runs (which stop before it), so those runs skip the cards.
+    if (!boblift_series_capturing()) {
+        foreach ($related_ids as $related_id) {
+            $related_products[] = boblift_product_from_post(get_post($related_id), false);
+        }
     }
 }
 // A category with no other product lends the section a neighbour of similar size: the pickup crane is the only one of its
 // kind, and the electric mini cranes lift about the same (owner, 2026-11-23). Only the section changes, not $related_term.
 $related_section_term = $related_term;
 $related_neighbours = ['pickup-cranes' => 'electric-mini-cranes'];
-if (!$related_products && $related_term instanceof WP_Term) {
+if (!$related_products && $related_term instanceof WP_Term && !boblift_series_capturing()) {
     $neighbour_slug = $related_neighbours[current(array_intersect(array_keys($related_neighbours), boblift_product_category_lineage(get_the_ID()))) ?: ''] ?? '';
     $neighbour_term = $neighbour_slug !== '' ? boblift_term_by_slug_for_current_language($neighbour_slug, 'product_category') : null;
     if ($neighbour_term instanceof WP_Term) {
@@ -361,7 +380,7 @@ if (!$related_products && $related_term instanceof WP_Term) {
             'tax_query' => [['taxonomy' => 'product_category', 'field' => 'term_id', 'terms' => $neighbour_term->term_id]],
         ]));
         foreach ($neighbour_ids as $neighbour_id) {
-            $related_products[] = boblift_product_from_post(get_post($neighbour_id));
+            $related_products[] = boblift_product_from_post(get_post($neighbour_id), false);
         }
         if ($related_products) {
             $related_section_term = $neighbour_term;
