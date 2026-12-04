@@ -1,53 +1,31 @@
 <?php
 get_header();
-boblift_timing('cs:L3');
 $cases = boblift_cases();
-boblift_timing('cs:L4');
 $ui = boblift_site_ui('casesPage');
-boblift_timing('cs:L5');
 $scene_label = $ui['sceneCasesLabel'] ?? 'Application Cases';
-boblift_timing('cs:L6');
 $feedback_label = $ui['customerFeedbackLabel'] ?? 'Customer Feedback';
-boblift_timing('cs:L7');
 $all_countries_label = $ui['allCountriesLabel'] ?? 'All countries';
-boblift_timing('cs:L8');
 $all_products_label = $ui['allProductsLabel'] ?? 'All products';
-boblift_timing('cs:L9');
 $reset_label = $ui['resetFiltersLabel'] ?? 'Reset filters';
-boblift_timing('cs:L10');
 $empty_title = $ui['emptyTitle'] ?? 'No matching cases found';
-boblift_timing('cs:L11');
 $empty_text = $ui['emptyText'] ?? 'Try another country or product to find a closer reference.';
-boblift_timing('cs:L12');
 $case_search_country_label = $ui['searchCountryLabel'] ?? 'Search country';
-boblift_timing('cs:L13');
 $case_search_product_label = $ui['searchProductLabel'] ?? 'Search product';
-boblift_timing('cs:L14');
 $case_no_results_label = $ui['noResultsLabel'] ?? 'No results';
-boblift_timing('cs:L15');
 $case_close_feedback_label = $ui['closeFeedbackMediaLabel'] ?? 'Close feedback media';
-boblift_timing('cs:L16');
 $case_tabs_aria_label = $ui['tabsAriaLabel'] ?? 'Case sections';
-boblift_timing('cs:L17');
 $case_results_template = $ui['resultsTemplate'] ?? 'Showing {from}–{to} of {total}';
-boblift_timing('cs:L18');
 $case_pagination_label = $ui['paginationLabel'] ?? 'Case pages';
-boblift_timing('cs:L19');
 $feedback_items = function_exists('boblift_feedback_items') ? boblift_feedback_items() : [];
-boblift_timing('cs:L20');
 $country_options = [];
 // Products are filtered by name and size ("2 t telescopic boom truck mounted crane"), which customers know and search for,
 // rather than by model code; each option lists its model codes underneath, and the search matches either.
-boblift_timing('cs:L23');
 $product_options = [];
-boblift_timing('cs:L24');
 $product_models = [];
-boblift_timing('cs:L25');
 $product_group = static function (int $id, string $model): string {
     $title = boblift_item_product_title($id);
     return $title !== '' ? $title : $model;
 };
-boblift_timing('cs:L30');
 $add_product = static function (string $group, string $model) use (&$product_options, &$product_models): void {
     if ($group === '') {
         return;
@@ -57,9 +35,7 @@ $add_product = static function (string $group, string $model) use (&$product_opt
         $product_models[$group][$model] = $model;
     }
 };
-boblift_timing('cs:L39');
 $feedback_groups = [];
-boblift_timing('cs:L40');
 foreach ($feedback_items as $feedback_index => $feedback) {
     if ($feedback['country'] !== '') {
         $country_options[$feedback['country']] = $feedback['country'];
@@ -68,9 +44,7 @@ foreach ($feedback_items as $feedback_index => $feedback) {
     $feedback_groups[$feedback_index] = $feedback['model'] !== '' ? boblift_feedback_card_view($feedback)['title'] : '';
     $add_product($feedback_groups[$feedback_index], $feedback['model']);
 }
-boblift_timing('cs:L48');
 $case_groups = [];
-boblift_timing('cs:L49');
 foreach ($cases as $case_index => $case) {
     $country = trim((string) ($case['country'] ?? ''));
     $product = trim((string) ($case['product_name'] ?? ''));
@@ -80,23 +54,19 @@ foreach ($cases as $case_index => $case) {
     $case_groups[$case_index] = $product !== '' ? $product_group((int) ($case['id'] ?? 0), $product) : '';
     $add_product($case_groups[$case_index], $product);
 }
-boblift_timing('cs:L58');
 foreach ($product_models as &$models) {
     natcasesort($models);
 }
 unset($models);
-boblift_timing('cs:L62');
 $stats = [
     ['value' => count($feedback_items) + count($cases), 'label' => $ui['statProjectsLabel'] ?? 'Customer projects'],
     ['value' => count($country_options), 'label' => $ui['statCountriesLabel'] ?? 'Countries'],
     ['value' => array_sum(array_map(static fn(array $item): int => (int) $item['photos'], $feedback_items)), 'label' => $ui['statPhotosLabel'] ?? 'Site photos'],
     ['value' => array_sum(array_map(static fn(array $item): int => (int) $item['videos'], $feedback_items)), 'label' => $ui['statVideosLabel'] ?? 'Customer videos'],
 ];
-boblift_timing('cs:L68');
 $stats = array_values(array_filter($stats, static fn(array $stat): bool => $stat['value'] > 0));
 natcasesort($country_options);
 natcasesort($product_options);
-boblift_timing('cs:L71');
 $render_case_filter = static function (string $id, string $filter, string $all_label, array $options, array $option_models = []) use ($case_search_country_label, $case_search_product_label, $case_no_results_label): void {
     $search_label = $filter === 'country' ? $case_search_country_label : $case_search_product_label;
     ?>
@@ -134,7 +104,6 @@ $render_case_filter = static function (string $id, string $filter, string $all_l
     <?php
 };
 ?>
-<?php boblift_timing('cs:L108'); ?>
 <div class="page-shell pt-5 md:pt-8">
     <?php
     boblift_page_hero([
@@ -157,7 +126,6 @@ $render_case_filter = static function (string $id, string $filter, string $all_l
     <?php endif; ?>
 </div>
 
-<?php boblift_timing('cs:L130'); ?>
 <section id="case-list" class="boblift-cases-center page-shell pb-10 pt-8 md:pb-20 md:pt-16 2xl:pb-24" data-cases-root data-cases-empty-title="<?php echo esc_attr($empty_title); ?>">
     <div class="mb-5 flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
             <div class="boblift-cases-tabs flex flex-wrap gap-4" role="tablist" aria-label="<?php echo esc_attr($case_tabs_aria_label); ?>">
@@ -269,5 +237,4 @@ $render_case_filter = static function (string $id, string $filter, string $all_l
         </div>
     </div>
 </section>
-<?php boblift_timing('cs:footer'); ?>
 <?php get_footer(); ?>

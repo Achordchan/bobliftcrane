@@ -1455,7 +1455,6 @@ function boblift_series_begin(array $series): void
         ob_start();
         include get_template_directory() . '/single-product.php';
         ob_end_clean();
-        boblift_timing($member['model'] . ':done');
     }
     $GLOBALS['boblift_series_render']['capturing'] = '';
     [$post, $wp_query->post, $wp_query->queried_object, $wp_query->queried_object_id] = $saved;

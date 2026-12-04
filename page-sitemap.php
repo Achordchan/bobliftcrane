@@ -12,5 +12,4 @@ echo boblift_cached_html('page-sitemap', [], static function (): void { // phpcs
     get_template_part('template-parts/sitemap-body');
 });
 ?>
-<?php boblift_timing('sm:footer'); ?>
 <?php get_footer(); ?>

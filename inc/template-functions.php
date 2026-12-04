@@ -1029,9 +1029,7 @@ function boblift_image_fit(string $url): string
         // Theme assets are not media-library attachments, so only uploads are looked up.
         $theme_asset = str_starts_with($url, trailingslashit(get_template_directory_uri()))
             || str_starts_with($url, trailingslashit(get_stylesheet_directory_uri()));
-        $timing_img = microtime(true);
         $id = $theme_asset ? 0 : boblift_image_attachment_id($url);
-        boblift_timing_add('image_fit:attachment_id', $timing_img);
         $fit = $id ? (string) get_post_meta($id, '_boblift_image_fit', true) : '';
         if ($fit !== 'cutout' && $fit !== 'photo') {
             $fit = preg_match('/transparent|\.png(?:$|[?&])/i', $url) ? 'cutout' : 'photo';
@@ -1087,7 +1085,6 @@ function boblift_image_fit_save(): void
  */
 function boblift_product_from_post(WP_Post $post, bool $with_content = true): array
 {
-    $timing_started = microtime(true);
     $terms = get_the_terms($post, 'product_category');
     $product_terms = (!is_wp_error($terms) && is_array($terms)) ? array_values(array_filter($terms, static fn($term): bool => $term instanceof WP_Term)) : [];
     usort($product_terms, static fn(WP_Term $a, WP_Term $b): int => ((int) $b->parent <=> (int) $a->parent) ?: strcasecmp($a->name, $b->name));
@@ -1202,7 +1199,6 @@ function boblift_product_from_post(WP_Post $post, bool $with_content = true): ar
         'inquiry_url' => boblift_url('/contact.html?product=' . rawurlencode($title) . '#inquiry'),
         'content' => $content,
     ], $post);
-    boblift_timing_add('boblift_product_from_post', $timing_started);
     return $product;
 }
 
@@ -1508,9 +1504,7 @@ function boblift_cached_data(string $group, array $vary, callable $build): mixed
         return $cached['data'];
     }
     $mark = boblift_cache_assets_mark();
-    $timing_started = microtime(true);
     $data = $build();
-    boblift_timing_add('cache_miss_data:' . $group, $timing_started);
     boblift_cache_set($name, ['data' => $data] + boblift_cache_assets_since($mark));
     return $data;
 }
@@ -1528,11 +1522,9 @@ function boblift_cached_html(string $group, array $vary, callable $render): stri
         return (string) $cached['html'];
     }
     $mark = boblift_cache_assets_mark();
-    $timing_started = microtime(true);
     ob_start();
     $render();
     $html = (string) ob_get_clean();
-    boblift_timing_add('cache_miss_html:' . $group, $timing_started);
     boblift_cache_set($name, ['html' => $html] + boblift_cache_assets_since($mark));
     return $html;
 }
@@ -2194,6 +2186,14 @@ function boblift_product_feedback_count(int $product_id): int
  */
 function boblift_item_related_products(int $post_id, int $limit = 3): array
 {
+    // Finding the product by its model scans the product meta (about 0.1-0.3 s on a feedback page), so the IDs found
+    // are kept with the products cache; the posts themselves come from the object cache.
+    $ids = boblift_cached_data('item-related-products', [$post_id, $limit], static fn(): array => array_map(static fn(WP_Post $post): int => $post->ID, boblift_item_related_products_build($post_id, $limit)));
+    return array_values(array_filter(array_map('get_post', array_map('intval', (array) $ids)), static fn($post): bool => $post instanceof WP_Post));
+}
+
+function boblift_item_related_products_build(int $post_id, int $limit): array
+{
     $language = function_exists('boblift_current_language_slug') ? boblift_current_language_slug() : '';
     $source_id = function_exists('pll_get_post') ? ((int) pll_get_post($post_id, 'en') ?: $post_id) : $post_id;
     $products = [];
@@ -2589,9 +2589,7 @@ function boblift_product_card(array $product, string $extra_class = '', bool $ea
     // Quick view shows up to six rows of the real spec table; the card's three-spec summary is the fallback.
     $quick_rows = array_values(array_filter(array_map(static fn($row): array => is_array($row) ? ['label' => (string) ($row['label'] ?? ''), 'value' => (string) ($row['value'] ?? '')] : [], $product['specs'] ?? []), static fn(array $row): bool => $row['label'] !== '' && $row['value'] !== ''));
     $quick_specs = esc_attr(wp_json_encode($quick_rows ? array_slice($quick_rows, 0, 6) : $specs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    $timing_qc = microtime(true);
     $quick_configs = boblift_series_quick_view_configs($product);
-    boblift_timing_add('card:quick_view_configs', $timing_qc);
     // Each configuration's moment and weight, for filters that one configuration has to meet together (theme.js).
     $filter_attrs = ' data-filter-configs="' . esc_attr((string) wp_json_encode(boblift_product_filter_configs((int) ($product['id'] ?? 0)))) . '"';
     $product_ui = function_exists('boblift_site_ui') ? boblift_site_ui('productDetail') : [];
