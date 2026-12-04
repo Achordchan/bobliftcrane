@@ -105,11 +105,17 @@ function boblift_render_home_factory(): void
  */
 function boblift_home_visit_photos(int $limit = 4): array
 {
+    // The band is cached and shown to everyone, so a wall that is not public (unpublished or password protected, in
+    // English or in this language) shows nothing here.
+    $is_public = static fn($page): bool => $page instanceof WP_Post && $page->post_status === 'publish' && $page->post_password === '';
     $page = boblift_find_page_by_slug('global-customer-visits');
-    if (!$page instanceof WP_Post || $page->post_status !== 'publish') {
+    if (!$is_public($page)) {
         return [];
     }
     $page = function_exists('boblift_post_for_current_language') ? boblift_post_for_current_language($page) : $page;
+    if (!$is_public($page)) {
+        return [];
+    }
     $about = boblift_about_page_options();
     $visits = is_array($about['customer_visits'] ?? null) ? $about['customer_visits'] : [];
     $items = array_merge(boblift_rest_visit_items((int) $page->ID), (array) ($visits['items'] ?? []));
