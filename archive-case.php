@@ -24,7 +24,7 @@ $product_options = [];
 $product_models = [];
 $product_group = static function (int $id, string $model): string {
     $product = $id > 0 ? (boblift_item_related_products($id, 1)[0] ?? null) : null;
-    $title = $product instanceof WP_Post ? trim((string) boblift_series_card_view(boblift_product_from_post($product))['full_title']) : '';
+    $title = $product instanceof WP_Post ? trim((string) boblift_series_card_view(boblift_product_from_post($product, false))['full_title']) : '';
     return $title !== '' ? $title : $model;
 };
 $add_product = static function (string $group, string $model) use (&$product_options, &$product_models): void {

@@ -1317,7 +1317,7 @@ function boblift_series_quick_view_configs(array $product): array
     $labels = [];
     foreach ($members as $member) {
         $post = get_post((int) $member['id']);
-        $rows[$member['model']] = $post ? boblift_product_from_post($post) : [];
+        $rows[$member['model']] = $post ? boblift_product_from_post($post, false) : [];
         $fields[$member['model']] = $field($rows[$member['model']], (int) $member['en_id']);
         foreach ($fields[$member['model']] as $key => $row) {
             if ($row['value'] !== '') {

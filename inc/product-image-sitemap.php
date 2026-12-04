@@ -22,7 +22,7 @@ const BOBLIFT_PRODUCT_IMAGE_SITEMAP_CACHE = 'boblift_product_image_sitemap';
 /** The pictures one product page shows: main picture first, then its gallery, each once, as the page's CDN addresses. */
 function boblift_product_image_sitemap_images(WP_Post $post): array
 {
-    $product = boblift_product_from_post($post);
+    $product = boblift_product_from_post($post, false);
     $sources = [boblift_product_image($product)];
     foreach ((array) ($product['gallery'] ?? []) as $item) {
         $src = is_string($item) ? $item : (string) ($item['image'] ?? $item['url'] ?? '');

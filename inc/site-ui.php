@@ -1879,7 +1879,7 @@ function boblift_render_floating_contact_button(array $button, array $contact, a
         $inquiry_attrs = '';
         $current_post = get_post();
         if (is_singular('product') && $current_post instanceof WP_Post && function_exists('boblift_product_from_post')) {
-            $product = boblift_product_from_post($current_post);
+            $product = boblift_product_from_post($current_post, false);
             $product_title = (string) ($product['title'] ?? get_the_title($current_post));
             // A page with versions (SQ2Z-E) asks for the one chosen when it opens; the version choice updates it.
             $product_variant = function_exists('boblift_model_default_variant') ? boblift_model_default_variant(trim((string) ($product['model'] ?? ''))) : null;
