@@ -16,7 +16,10 @@ function boblift_brochure_files(): array
         'truck' => ['file' => 'bob-lift-truck-mounted-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-truck-mounted-cranes-2026-cover.webp', 'pages' => 22],
         'marine' => ['file' => 'bob-lift-marine-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-marine-cranes-2026-cover.webp', 'pages' => 12],
         'spider' => ['file' => 'bob-lift-spider-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-spider-cranes-2026-cover.webp', 'pages' => 2],
-        'electric' => ['attachment' => 'bob-lift-electric-mini-cranes-2026', 'file' => 'bob-lift-electric-mini-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-electric-mini-cranes-2026-cover.webp', 'pages' => 8],
+        'electric' => [
+            'attachment' => 'bob-lift-electric-mini-cranes-2026', 'file' => 'bob-lift-electric-mini-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-electric-mini-cranes-2026-cover.webp', 'pages' => 8,
+            'languages' => boblift_brochure_language_editions('bob-lift-electric-mini-cranes-2026', 'images/brochures/bob-lift-electric-mini-cranes-2026-cover', ['zh', 'ja', 'es', 'fr', 'ru', 'ar']),
+        ],
         'forklift' => [
             'attachment' => 'bob-lift-forklift-fly-jib-cranes-2026-12-04', 'file' => 'bob-lift-forklift-fly-jib-cranes-2026-12-04.pdf', 'cover' => 'images/brochures/bob-lift-forklift-fly-jib-cranes-2026-cover.webp', 'pages' => 10,
             'languages' => boblift_brochure_language_editions('bob-lift-forklift-fly-jib-cranes-2026-12-04', 'images/brochures/bob-lift-forklift-fly-jib-cranes-2026-cover', ['zh', 'ja', 'es', 'fr', 'ru', 'ar']),

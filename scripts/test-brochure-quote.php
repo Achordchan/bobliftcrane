@@ -77,9 +77,19 @@ $check('ja page: edition not uploaded yet, English file and EN chip', ($ja['fork
 $test_language = 'en';
 $en = boblift_brochure_items(['forklift']);
 $check('en page: English edition', ($en['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-04.pdf' && ($en['forklift']['language'] ?? 'x') === '');
+foreach (['zh' => '中文', 'ru' => 'Русский', 'ar' => 'العربية'] as $code => $name) {
+    $test_language = $code;
+    $el = boblift_brochure_items(['electric']);
+    $check("$code page: electric card gets its own edition", ($el['electric']['file'] ?? '') === "bob-lift-electric-mini-cranes-2026-$code.pdf" && str_ends_with($el['electric']['cover'] ?? '', "electric-mini-cranes-2026-cover-$code.webp") && ($el['electric']['language'] ?? '') === $name);
+}
+$test_language = 'en';
+$el = boblift_brochure_items(['electric']);
+$check('en page: electric stays on the English edition', ($el['electric']['file'] ?? '') === 'bob-lift-electric-mini-cranes-2026.pdf' && ($el['electric']['language'] ?? 'x') === '' && str_ends_with($el['electric']['cover'] ?? '', 'electric-mini-cranes-2026-cover.webp'));
 $test_language = '';
 foreach (['zh', 'ja', 'es', 'fr', 'ru', 'ar'] as $code) {
-    $check("cover for $code is in the theme", is_readable(__DIR__ . '/../assets/images/brochures/bob-lift-forklift-fly-jib-cranes-2026-cover-' . $code . '.webp'));
+    foreach (['forklift-fly-jib-cranes', 'electric-mini-cranes'] as $fam) {
+        $check("$fam cover for $code is in the theme", is_readable(__DIR__ . "/../assets/images/brochures/bob-lift-$fam-2026-cover-$code.webp"));
+    }
 }
 $tricky = boblift_brochure_quote_button(['title' => 'A "B" <C>', 'cover' => 'https://x/c.webp'], [], 'c');
 $check('quotes and tags are escaped', !str_contains($tricky, '<C>') && !preg_match('~data-inquiry-product="A "~', $tricky));
