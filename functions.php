@@ -13,6 +13,7 @@ if (!defined('ABSPATH')) {
  */
 $boblift_theme_modules = [
     'fatal-log.php',
+    'render-timing.php',
     'site-ui.php',
     'data.php',
     'inquiry-plugin.php',

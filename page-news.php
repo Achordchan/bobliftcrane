@@ -4,33 +4,51 @@
  */
 get_header();
 
+boblift_timing('nw:L7');
 $news_category_slugs = function_exists('boblift_news_category_source_slugs') ? boblift_news_category_source_slugs() : ['company-news', 'industry-insight'];
+boblift_timing('nw:L8');
 $news_categories = array_values(array_filter(array_map(static function (string $slug): ?WP_Term {
     return function_exists('boblift_term_by_slug_for_current_language') ? boblift_term_by_slug_for_current_language($slug, 'category') : get_category_by_slug($slug);
 }, $news_category_slugs)));
+boblift_timing('nw:L11');
 $allowed_category_slugs = array_map(static fn(WP_Term $term): string => $term->slug, $news_categories);
+boblift_timing('nw:L12');
 $news_category_names = [];
+boblift_timing('nw:L13');
 foreach ($news_categories as $term) {
     $news_category_names[$term->slug] = function_exists('boblift_localized_static_text') ? boblift_localized_static_text($term->name) : $term->name;
 }
+boblift_timing('nw:L16');
 $active_category = isset($_GET['news_category']) ? sanitize_title(wp_unslash((string) $_GET['news_category'])) : '';
+boblift_timing('nw:L17');
 $active_category = boblift_news_filter_category($active_category, $allowed_category_slugs);
+boblift_timing('nw:L18');
 if ($active_category !== '' && !in_array($active_category, $allowed_category_slugs, true) && function_exists('boblift_plain_term_slug')) {
     $active_category = boblift_plain_term_slug($active_category, function_exists('boblift_current_language_slug') ? boblift_current_language_slug() : '');
 }
+boblift_timing('nw:L21');
 if ($active_category !== '' && !in_array($active_category, $allowed_category_slugs, true)) {
     $active_category = '';
 }
+boblift_timing('nw:L24');
 $articles = boblift_articles('', -1);
+boblift_timing('nw:L25');
 $grid_articles = $articles;
+boblift_timing('nw:L26');
 $ui = boblift_site_ui('newsPage');
+boblift_timing('nw:L27');
 $hero_image = $ui['heroImage'] ?? 'images/page-heroes/factory-floor.webp';
+boblift_timing('nw:L28');
 $language = function_exists('boblift_current_language_slug') ? boblift_current_language_slug() : '';
+boblift_timing('nw:L29');
 $all_label = function_exists('boblift_localized_static_text') ? boblift_localized_static_text((string) ($ui['allLabel'] ?? 'All')) : (string) ($ui['allLabel'] ?? 'All');
+boblift_timing('nw:L30');
 $empty_title = (string) ($ui['emptyTitle'] ?? 'No matching news found');
+boblift_timing('nw:L31');
 $empty_text = (string) ($ui['emptyText'] ?? 'Choose another category to browse more BOB-LIFT updates.');
 ?>
 
+<?php boblift_timing('nw:L34'); ?>
 <div class="page-shell pt-5 md:pt-8">
     <?php
     boblift_page_hero([
@@ -45,6 +63,7 @@ $empty_text = (string) ($ui['emptyText'] ?? 'Choose another category to browse m
     <div class="mt-6 md:mt-8"><?php boblift_news_hub_nav('news'); ?></div>
 </div>
 
+<?php boblift_timing('nw:L48'); ?>
 <section id="news-updates" class="page-shell scroll-mt-[120px] pb-20 pt-8 md:pt-10 2xl:pb-24" data-news-filter-root data-news-max-visible="9" data-news-initial-category="<?php echo esc_attr($active_category); ?>">
     <?php // One row: the view switch (icons only, named for screen readers and on hover) sits just before "All" and the categories. ?>
     <div class="mb-8 flex items-center gap-2 sm:gap-4 md:mb-14">
@@ -93,4 +112,5 @@ $empty_text = (string) ($ui['emptyText'] ?? 'Choose another category to browse m
     <?php endif; ?>
 </section>
 
+<?php boblift_timing('nw:footer'); ?>
 <?php get_footer(); ?>

@@ -1,5 +1,6 @@
 <?php
 the_post();
+boblift_timing('fb:L3');
 if (post_password_required(get_post())) {
     // Show the standard WordPress password form instead of the entry.
     get_header();
@@ -7,38 +8,57 @@ if (post_password_required(get_post())) {
     get_footer();
     exit;
 }
+boblift_timing('fb:L10');
 $feedback = boblift_feedback_item(get_post());
+boblift_timing('fb:L11');
 if (!$feedback) {
     wp_safe_redirect(add_query_arg('tab', 'customer_feedback', boblift_case_archive_url()));
     exit;
 }
 get_header();
+boblift_timing('fb:L16');
 $ui = boblift_site_ui('caseDetail');
+boblift_timing('fb:L17');
 $cases_ui = boblift_site_ui('casesPage');
+boblift_timing('fb:L18');
 $feedback_label = $cases_ui['customerFeedbackLabel'] ?? 'Customer Feedback';
+boblift_timing('fb:L19');
 $feedback_list_url = add_query_arg('tab', 'customer_feedback', boblift_case_archive_url());
+boblift_timing('fb:L20');
 $media = $feedback['media'];
+boblift_timing('fb:L21');
 $total = count($media);
+boblift_timing('fb:L22');
 $caption = implode(' · ', array_filter([$feedback['model'], $feedback['country']]));
+boblift_timing('fb:L23');
 $counts = boblift_feedback_counts_text($feedback);
 // The crane by capacity and type leads, as on every feedback card; the model and the flag come with it.
+boblift_timing('fb:L25');
 $feedback_view = boblift_feedback_card_view($feedback);
+boblift_timing('fb:L26');
 $feedback_flag = $feedback_view['flag'] !== '' ? '<img class="boblift-flag" src="' . esc_url($feedback_view['flag']) . '" width="18" height="13" alt="" loading="lazy" decoding="async">' : boblift_icon('map-pin', 'h-4 w-4 shrink-0 text-gold');
+boblift_timing('fb:L27');
 $model_label = boblift_series_text('Model');
+boblift_timing('fb:L28');
 $first = $media[0] ?? null;
+boblift_timing('fb:L29');
 $pad = static fn(int $n): string => str_pad((string) $n, 2, '0', STR_PAD_LEFT);
 // A written delivery record carries its own headline; plain entries keep the model as the heading.
+boblift_timing('fb:L31');
 $record_title = boblift_feedback_record(get_the_ID()) !== '' ? (string) preg_replace('/\s*\|\s*BOB-LIFT$/', '', boblift_feedback_seo_text(get_the_ID(), 'title')) : '';
 
 // More feedback: same model first, then same country, then the rest in list order.
+boblift_timing('fb:L34');
 $others = array_values(array_filter(boblift_feedback_items(), static fn(array $item): bool => $item['id'] !== $feedback['id']));
 usort($others, static function (array $a, array $b) use ($feedback): int {
     $rank = static fn(array $item): int => $item['model'] === $feedback['model'] ? 0 : ($item['country'] === $feedback['country'] ? 1 : 2);
     return $rank($a) <=> $rank($b);
 });
+boblift_timing('fb:L39');
 $others = array_slice($others, 0, 4);
 ?>
 
+<?php boblift_timing('fb:L42'); ?>
 <article class="boblift-feedback-detail page-shell pb-16 pt-6 md:pb-24 md:pt-10">
     <nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-slate-500" aria-label="<?php echo esc_attr($ui['breadcrumbLabel'] ?? 'Breadcrumb'); ?>">
         <a class="transition hover:text-blue-700" href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($ui['home'] ?? 'Home'); ?></a>
@@ -223,4 +243,5 @@ $others = array_slice($others, 0, 4);
     <?php endif; ?>
 </article>
 
+<?php boblift_timing('fb:footer'); ?>
 <?php get_footer(); ?>
