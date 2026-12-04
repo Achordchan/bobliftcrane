@@ -1162,7 +1162,7 @@ function boblift_product_from_post(WP_Post $post, bool $with_content = true): ar
     }
     $short_description = boblift_localize_product_text_fragments($short_description);
     $features = boblift_correct_optional_lmi_features(boblift_localize_product_text_fragments(boblift_decode_meta(get_post_meta($post->ID, '_features', true), [])), boblift_product_post_language($post));
-    $content = !$with_content || post_password_required($post) ? '' : boblift_localize_product_text_fragments(apply_filters('the_content', $post->post_content));
+    $content = !$with_content || post_password_required($post) ? '' : boblift_localize_product_text_fragments(boblift_cached_content($post));
     // Hide English copy left untranslated on the Japanese and Chinese sites; English pages keep it.
     $content_language = function_exists('boblift_current_language_slug') ? boblift_current_language_slug() : '';
     if (is_string($content) && !in_array($content_language, ['', 'en'], true) && boblift_text_has_untranslated_english($content)) {
@@ -1204,6 +1204,18 @@ function boblift_product_from_post(WP_Post $post, bool $with_content = true): ar
     ], $post);
     boblift_timing_add('boblift_product_from_post', $timing_started);
     return $product;
+}
+
+/**
+ * A post's body run through the_content, kept with the products cache per post, revision time and page number. Rendering a
+ * long product or article body takes 0.1-0.4 s. A body with a dynamic block or a shortcode is not stored
+ * (boblift_cache_assets_mark()), so per-request output is never shared.
+ */
+function boblift_cached_content(WP_Post $post, ?callable $render = null): string
+{
+    return boblift_cached_html('content', [$post->ID, $post->post_modified_gmt, (int) get_query_var('page')], static function () use ($post, $render): void {
+        echo $render ? $render() : apply_filters('the_content', $post->post_content); // phpcs:ignore WordPress.Security.EscapeOutput -- the_content output.
+    });
 }
 
 function boblift_product_url(array $product): string
@@ -1792,7 +1804,14 @@ function boblift_article_card_excerpt(string $excerpt, string $title): string
 
 function boblift_articles(string $category_slug = '', int $posts_per_page = 12): array
 {
+    // The news page lists every article (about 0.5 s to build); the list changes only with content and settings, which
+    // retire the products cache.
     $category_slug = sanitize_title($category_slug);
+    return boblift_cached_data('articles', [$category_slug, $posts_per_page], static fn(): array => boblift_articles_build($category_slug, $posts_per_page));
+}
+
+function boblift_articles_build(string $category_slug, int $posts_per_page): array
+{
     $query_args = [
         'post_type' => 'post',
         'post_status' => 'publish',
@@ -2028,14 +2047,10 @@ function boblift_country_flag_url(string $country): string
  */
 function boblift_feedback_card_view(array $item): array
 {
-    static $titles = [];
     $id = (int) ($item['id'] ?? 0);
-    if (!isset($titles[$id])) {
-        $product = function_exists('boblift_item_related_products') ? (boblift_item_related_products($id, 1)[0] ?? null) : null;
-        $titles[$id] = $product instanceof WP_Post && function_exists('boblift_series_card_view') ? trim((string) boblift_series_card_view(boblift_product_from_post($product, false))['full_title']) : '';
-    }
     $model = trim((string) ($item['model'] ?? ''));
-    $title = $titles[$id] !== '' ? $titles[$id] : $model;
+    $product_title = boblift_item_product_title($id);
+    $title = $product_title !== '' ? $product_title : $model;
     return [
         'title' => $title,
         'country' => (string) ($item['country'] ?? ''),
@@ -2054,8 +2069,34 @@ function boblift_feedback_country_html(array $view, string $class = '', string $
     return '<span class="' . esc_attr(trim('flex min-w-0 items-center gap-1.5 ' . $class)) . '">' . $mark . '<span class="truncate">' . esc_html($view['country']) . '</span></span>';
 }
 
+/**
+ * The full card title (capacity and type) of the product a case or feedback entry is about, '' without one. Finding the
+ * product and building its card take about 10 ms, and the cases page names every entry, so the titles are kept with the
+ * products cache.
+ */
+function boblift_item_product_title(int $id): string
+{
+    if ($id <= 0) {
+        return '';
+    }
+    return (string) boblift_cached_data('item-product-title', [$id], static function () use ($id): string {
+        $product = function_exists('boblift_item_related_products') ? (boblift_item_related_products($id, 1)[0] ?? null) : null;
+        return $product instanceof WP_Post && function_exists('boblift_series_card_view') ? trim((string) boblift_series_card_view(boblift_product_from_post($product, false))['full_title']) : '';
+    });
+}
+
 // Customer feedback entries for the Cases page.
 function boblift_feedback_items(array $query = []): array
+{
+    // The full list (the cases page and every feedback page read it) takes about 0.4 s to build, so it is kept with the
+    // products cache; filtered lists are built as asked.
+    if ($query === []) {
+        return boblift_cached_data('feedback-items', [], static fn(): array => boblift_feedback_items_build([]));
+    }
+    return boblift_feedback_items_build($query);
+}
+
+function boblift_feedback_items_build(array $query): array
 {
     $posts = get_posts($query + ['post_type' => 'feedback', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => ['menu_order' => 'ASC', 'date' => 'DESC'], 'lang' => '']);
     // Each entry reads its photos, videos and featured image; load them all (posts and their data) in two queries
