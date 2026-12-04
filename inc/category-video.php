@@ -208,7 +208,7 @@ function boblift_render_category_video(WP_Term $term, ?array $brochure = null, a
                     $brochure_ui = boblift_site_ui('brochures');
                     $brochure_meta = array_values(array_filter([
                         (string) ($brochure_ui['pdfLabel'] ?? 'PDF'),
-                        (string) ($brochure_ui['languageLabel'] ?? 'EN'),
+                        (string) (($brochure['language'] ?? '') !== '' ? $brochure['language'] : ($brochure_ui['languageLabel'] ?? 'EN')),
                         str_replace('{count}', (string) $brochure['pages'], (string) ($brochure_ui['pagesLabel'] ?? '{count} pages')),
                         (string) $brochure['size'],
                     ], 'strlen'));

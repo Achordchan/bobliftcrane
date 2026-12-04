@@ -17,8 +17,47 @@ function boblift_brochure_files(): array
         'marine' => ['file' => 'bob-lift-marine-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-marine-cranes-2026-cover.webp', 'pages' => 12],
         'spider' => ['file' => 'bob-lift-spider-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-spider-cranes-2026-cover.webp', 'pages' => 2],
         'electric' => ['attachment' => 'bob-lift-electric-mini-cranes-2026', 'file' => 'bob-lift-electric-mini-cranes-2026.pdf', 'cover' => 'images/brochures/bob-lift-electric-mini-cranes-2026-cover.webp', 'pages' => 8],
-        'forklift' => ['attachment' => 'bob-lift-forklift-fly-jib-cranes-2026-12-04', 'file' => 'bob-lift-forklift-fly-jib-cranes-2026-12-04.pdf', 'cover' => 'images/brochures/bob-lift-forklift-fly-jib-cranes-2026-cover.webp', 'pages' => 10],
+        'forklift' => [
+            'attachment' => 'bob-lift-forklift-fly-jib-cranes-2026-12-04', 'file' => 'bob-lift-forklift-fly-jib-cranes-2026-12-04.pdf', 'cover' => 'images/brochures/bob-lift-forklift-fly-jib-cranes-2026-cover.webp', 'pages' => 10,
+            'languages' => boblift_brochure_language_editions('bob-lift-forklift-fly-jib-cranes-2026-12-04', 'images/brochures/bob-lift-forklift-fly-jib-cranes-2026-cover', ['zh', 'ja', 'es', 'fr', 'ru', 'ar']),
+        ],
     ];
+}
+
+/**
+ * Translated editions of one brochure: media-library slug and file "<base>-<lang>", cover "<cover>-<lang>.webp".
+ * A language page shows its own edition once that PDF is in the media library, and the English one until then.
+ */
+function boblift_brochure_language_editions(string $base, string $cover, array $languages): array
+{
+    $editions = [];
+    foreach ($languages as $language) {
+        $editions[$language] = ['attachment' => $base . '-' . $language, 'file' => $base . '-' . $language . '.pdf', 'cover' => $cover . '-' . $language . '.webp'];
+    }
+    return $editions;
+}
+
+/** Language of a brochure edition as its card chip shows it, in that language. */
+function boblift_brochure_language_label(string $language): string
+{
+    $labels = ['zh' => '中文', 'ja' => '日本語', 'es' => 'Español', 'fr' => 'Français', 'ru' => 'Русский', 'ar' => 'العربية'];
+    return $labels[$language] ?? '';
+}
+
+/**
+ * The edition of a brochure for the page's language: the definition with that language's attachment, file and cover,
+ * plus "language" (the chip label). Falls back to the English definition when there is no edition or its PDF is missing.
+ */
+function boblift_brochure_definition_for_language(array $definition): array
+{
+    $language = function_exists('boblift_current_language_slug') ? boblift_current_language_slug() : '';
+    $edition = $language !== '' && $language !== 'en' ? ($definition['languages'][$language] ?? null) : null;
+    unset($definition['languages']);
+    if (is_array($edition) && boblift_brochure_source(array_replace($definition, $edition))) {
+        $definition = array_replace($definition, $edition);
+        $definition['language'] = boblift_brochure_language_label($language);
+    }
+    return $definition;
 }
 
 /** Brochure family for one category slug (any language), or '' when no brochure covers it. */
@@ -87,6 +126,7 @@ function boblift_brochure_items(array $families = []): array
         if ($families && !in_array($key, $families, true)) {
             continue;
         }
+        $definition = boblift_brochure_definition_for_language($definition);
         $source = boblift_brochure_source($definition);
         if (!$source) {
             continue;
@@ -100,6 +140,7 @@ function boblift_brochure_items(array $families = []): array
             'cover' => boblift_asset($definition['cover']),
             'pages' => (int) $definition['pages'],
             'size' => $source['size'],
+            'language' => (string) ($definition['language'] ?? ''),
         ];
     }
     return $items;
@@ -205,7 +246,7 @@ function boblift_render_brochures(array $args = []): void
             $download_title = str_replace('{title}', $item['title'], (string) ($ui['downloadTitleTemplate'] ?? 'Download {title} as PDF'));
             $meta = [
                 (string) ($ui['pdfLabel'] ?? 'PDF'),
-                (string) ($ui['languageLabel'] ?? 'EN'),
+                (string) (($item['language'] ?? '') !== '' ? $item['language'] : ($ui['languageLabel'] ?? 'EN')),
                 str_replace('{count}', (string) $item['pages'], (string) ($ui['pagesLabel'] ?? '{count} pages')),
                 (string) $item['size'],
             ];
@@ -241,7 +282,7 @@ function boblift_render_brochures(array $args = []): void
                 $download_title = str_replace('{title}', $item['title'], (string) ($ui['downloadTitleTemplate'] ?? 'Download {title} as PDF'));
                 $meta = [
                     (string) ($ui['pdfLabel'] ?? 'PDF'),
-                    (string) ($ui['languageLabel'] ?? 'EN'),
+                    (string) (($item['language'] ?? '') !== '' ? $item['language'] : ($ui['languageLabel'] ?? 'EN')),
                     str_replace('{count}', (string) $item['pages'], (string) ($ui['pagesLabel'] ?? '{count} pages')),
                     (string) $item['size'],
                 ];
