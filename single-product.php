@@ -25,6 +25,7 @@ if (!$product) {
     return;
 }
 // A marine series page runs this template once per configuration first, keeping their blocks (inc/product-series.php).
+boblift_timing(boblift_timing_scope() . ':product_ready');
 $product_series = boblift_series_for_product((int) ($product['id'] ?? 0));
 $series_member = $product_series ? boblift_series_member($product_series, (int) $product['id']) : null;
 if ($product_series && !boblift_series_capturing() && !empty($series_member['is_home'])) {
@@ -252,6 +253,7 @@ $faqs = array_values(array_filter(array_map(static function ($faq): ?array {
 }, $faqs)));
 // Body text (正文) from the editor, only once an editor has switched it on: old-site copy stays hidden.
 // Imported old-site copy stays hidden until a product is reviewed (saved after its import, or ticked in the editor); products that already had their own content keep showing it. See boblift_product_content_ready().
+boblift_timing(boblift_timing_scope() . ':before_body');
 $detail_body_html = boblift_product_content_ready(get_the_ID(), '_detail_body_ready') ? trim((string) ($product['content'] ?? '')) : '';
 // Text, or media-only bodies (images, galleries, embedded video), count as content.
 [$detail_body_html, $product_body_videos] = boblift_split_body_videos($detail_body_html, get_the_title());
@@ -307,6 +309,7 @@ if ($product_animation && in_array($product_animation['src'], array_column($prod
 }
 $product_videos = array_merge($product_animation ? [$product_animation] : [], $product_body_videos, boblift_product_videos(get_the_ID()));
 // Other models from this product's most specific category, nearest in capacity first, shown in capacity order.
+boblift_timing(boblift_timing_scope() . ':before_related');
 $related_products = [];
 $related_term = null;
 $related_terms = get_the_terms(get_the_ID(), 'product_category');
@@ -316,6 +319,7 @@ if (is_array($related_terms) && $related_terms) {
     usort($related_terms, static fn(WP_Term $a, WP_Term $b): int => ($term_depth($b) <=> $term_depth($a)) ?: strcasecmp($a->name, $b->name) ?: ($a->term_id <=> $b->term_id));
     $related_term = $related_terms[0];
     // Current models only: previous models are set beside their current equivalent in Model history instead.
+    boblift_timing(boblift_timing_scope() . ':related_terms');
     $related_ids = get_posts(boblift_without_legacy([
         'post_type' => 'product',
         'post_status' => 'publish',
@@ -324,6 +328,7 @@ if (is_array($related_terms) && $related_terms) {
         'post__not_in' => [get_the_ID()],
         'tax_query' => [['taxonomy' => 'product_category', 'field' => 'term_id', 'terms' => $related_term->term_id]],
     ]));
+    boblift_timing(boblift_timing_scope() . ':related_ids');
     // One meta query for all candidates, then sort on the loaded capacities.
     update_meta_cache('post', $related_ids);
     $capacities = [];
@@ -370,8 +375,10 @@ if (!$related_products && $related_term instanceof WP_Term && !boblift_series_ca
     }
 }
 // Previous models (inc/product-lifecycle.php): this model beside the other configurations of its capacity.
+boblift_timing(boblift_timing_scope() . ':after_related');
 $is_legacy_model = !$product_series && boblift_product_is_legacy((int) get_the_ID());
 $model_history = !$product_series && $related_term instanceof WP_Term ? boblift_product_model_history((int) get_the_ID(), $related_term) : [];
+boblift_timing(boblift_timing_scope() . ':after_history');
 // The English product's categories with their ancestors, so a model filed under a sub-type still counts for its family and step set.
 $process_slugs = boblift_product_category_lineage(get_the_ID());
 // Generated range guide, spec groups and model FAQs (inc/product-guide.php), for truck and marine cranes with a decoded model code.
@@ -391,7 +398,9 @@ if (!$brochure_features && $ordering_faq_family !== '') {
     $brochure_features = array_values(array_filter((array) ($ui['familyFeatures'][$ordering_faq_family] ?? []), static fn(mixed $feature): bool => is_array($feature) && trim((string) ($feature['title'] ?? '')) !== ''));
     $brochure_features = array_map(static fn(array $feature): array => array_merge($feature, ['image' => ($image = trim((string) ($feature['image'] ?? ''))) === '' || preg_match('#^(https?:)?//#', $image) || str_starts_with($image, '/') ? $image : boblift_asset($image)]), $brochure_features);
 }
+boblift_timing(boblift_timing_scope() . ':before_guide');
 $product_guide = boblift_product_guide($product, $crane_family, $related_term);
+boblift_timing(boblift_timing_scope() . ':after_guide');
 if ($model_history) {
     // Model history sets the same capacity class side by side, previous models included.
     $product_guide['compare'] = [];
@@ -400,9 +409,12 @@ $has_product_guide = $product_guide['intro'] !== '' || $product_guide['cards'] |
 // The editor's short summary opens Product details (it used to sit in the hero), whether or not there is body text.
 $product_summary = trim((string) ($product['short_description'] ?? ''));
 $has_overview_copy = $has_product_guide || $product_summary !== '';
+boblift_timing(boblift_timing_scope() . ':before_specs');
 $spec_groups = boblift_product_spec_groups(get_the_ID(), $technical_specs, $hero_model !== '');
 // Reach, boom angle, outrigger span and the load chart, read off the drawing (see boblift_product_drawing_data()).
+boblift_timing(boblift_timing_scope() . ':after_spec_groups');
 $drawing_data = boblift_product_drawing_data((int) get_the_ID());
+boblift_timing(boblift_timing_scope() . ':after_drawing');
 $anchors = [];
 $anchors[] = ['id' => 'technical', 'label' => (string) ($ui['technicalLabel'] ?? 'Technical Specifications')];
 // In page order: the drawing sits inside the specifications, above the product details.
@@ -451,6 +463,7 @@ if ($buying_terms) {
 // Model questions from the data, shown as their own group beside the shared ones.
 // The product's own questions (boblift_product_copy, inc/rest-product-copy.php) follow the generated ones; a generated
 // question on a topic the product's own list already answers (hydraulic supply, warranty) is left out.
+boblift_timing(boblift_timing_scope() . ':before_faq');
 $own_faqs = boblift_product_copy_faq((int) get_the_ID());
 $own_faq_topics = boblift_product_faq_answered_topics($own_faqs, boblift_product_english_spec((int) get_the_ID(), 'Hydraulic System Flow'), boblift_product_english_spec((int) get_the_ID(), 'Hydraulic System Pressure'));
 $model_faqs = array_merge(boblift_product_guide_faqs($product, $product_guide, $crane_family, $hero_terms_apply, $own_faq_topics), $own_faqs);
@@ -469,6 +482,7 @@ if ($series_page && !boblift_series_capturing()) {
         $schema_faqs = (array) ($series_state['faqs'][$series_shown] ?? []);
     }
 }
+boblift_timing(boblift_timing_scope() . ':before_cases');
 $cases_ui = boblift_site_ui('casesPage');
 $product_cases = boblift_product_cases(get_the_ID());
 $product_feedback = boblift_product_feedback(get_the_ID());
@@ -490,6 +504,7 @@ $anchors[] = ['id' => 'faq', 'label' => (string) ($ui['faqLabel'] ?? 'FAQ')];
 if ($model_history) {
     $anchors[] = ['id' => 'model-history', 'label' => boblift_localized_static_text('Model history')];
 }
+boblift_timing(boblift_timing_scope() . ':before_output');
 $related_ui = boblift_site_ui('newsDetail');
 $case_detail_ui = boblift_site_ui('caseDetail');
 $anchors[] = ['id' => 'quote', 'label' => (string) ($ui['quoteAnchorLabel'] ?? 'Get a Quote')];
@@ -697,6 +712,7 @@ if ($family_quote_copy) {
         </div>
     </section>
     <div class="sticky top-[var(--boblift-header-h)] z-30 border-y border-[#DDE7F2] bg-white shadow-card"><nav class="boblift-product-section-nav page-shell flex min-h-12 items-center overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] md:min-h-14 [&::-webkit-scrollbar]:hidden" aria-label="<?php echo esc_attr($ui['sectionNavLabel'] ?? 'Product detail sections'); ?>" data-product-section-nav><a class="boblift-cinema-nav-link grid h-12 min-w-12 shrink-0 place-items-center border-x border-[#DDE7F2] text-[#0B3F7D] md:h-14 md:min-w-14" href="#product-hero" data-product-section-link aria-label="<?php echo esc_attr($product['title'] ?? 'Product hero'); ?>"><?php echo boblift_icon('home', 'h-5 w-5'); ?></a><?php foreach ($anchors as $anchor) : ?><a class="boblift-cinema-nav-link flex h-12 min-w-max items-center justify-center border-e border-[#DDE7F2] px-3 text-xs font-black sm:px-4 md:h-14 text-[#334155] transition hover:bg-blue-50 hover:text-[#0B3F7D] md:px-6 md:text-sm" href="#<?php echo esc_attr($anchor['id']); ?>" data-product-section-link<?php echo !empty($anchor['config']) ? ' data-config-section="' . esc_attr($anchor['id']) . '"' . (empty($anchor['shown']) ? ' style="display:none"' : '') : ''; ?>><?php echo esc_html($anchor['label']); ?></a><?php endforeach; ?></nav></div>
+    <?php boblift_timing(boblift_timing_scope() . ':out_after_hero'); ?>
     <section class="bg-[#F5F7FB] py-8 md:py-12">
         <div class="boblift-pd-stack page-shell min-w-0 space-y-2 sm:space-y-6 md:space-y-8">
             <?php boblift_series_block_open('technical'); ?>
@@ -1085,6 +1101,7 @@ if ($family_quote_copy) {
             ?>
             <?php // Each configuration of a series page has its own questions, shown when it is chosen. ?>
             <?php boblift_series_block_open('faq'); ?>
+            <?php boblift_timing(boblift_timing_scope() . ':out_before_faq'); ?>
             <section id="faq" class="scroll-mt-24 overflow-hidden rounded border border-[#DDE7F2] bg-white shadow-card" aria-labelledby="faq-title">
                 <div class="border-b border-[#E6EDF5] px-4 py-5 sm:p-6 md:p-8">
                     <p class="boblift-kicker"><?php echo esc_html($ui['faqLabel'] ?? 'FAQ'); ?></p>
@@ -1130,6 +1147,7 @@ if ($family_quote_copy) {
             <?php boblift_series_block_close('faq'); ?>
             <?php $faq_section_html = (string) ob_get_clean(); ?>
             <?php
+            boblift_timing(boblift_timing_scope() . ':out_faq_done');
             // A configuration's run ends here: what follows is shared by the whole series page.
             if (boblift_series_capturing()) {
                 return;
@@ -1349,6 +1367,7 @@ if ($family_quote_copy) {
                 <p class="boblift-product-catalog-link"><a class="inline-flex h-12 items-center justify-center gap-2 rounded-sm border border-[#D8E2EF] bg-white px-5 text-sm font-black text-[#071f42] transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700" href="<?php echo esc_url($catalog_url); ?>" target="_blank" rel="noopener"><?php echo boblift_icon('file-text', 'h-4 w-4'); ?><?php echo esc_html((string) ($ui['heroPdfLabel'] ?? 'PDF Catalog')); ?></a></p>
             <?php endif; ?>
             <?php if (!$buying_terms) boblift_render_brochures(['context' => 'product', 'families' => boblift_brochure_families_for_product($product), 'product' => $product_title, 'product_slug' => (string) ($product['slug'] ?? '')]); ?>
+            <?php boblift_timing(boblift_timing_scope() . ':out_after_brochures'); ?>
             <?php boblift_render_product_model_history($model_history, (int) get_the_ID(), $is_legacy_model); ?>
             <?php if ($related_products && $related_section_term instanceof WP_Term) :
                 $related_link = get_term_link($related_section_term);
@@ -1396,7 +1415,9 @@ if ($family_quote_copy) {
                     </ul>
                 </section>
             <?php endif; ?>
+            <?php boblift_timing(boblift_timing_scope() . ':out_after_related'); ?>
             <?php if ($related_term instanceof WP_Term) boblift_render_product_articles($related_term); ?>
+            <?php boblift_timing(boblift_timing_scope() . ':out_after_articles'); ?>
             <section id="quote" class="boblift-product-quote-section relative left-1/2 w-screen -translate-x-1/2 rtl:left-auto rtl:right-1/2 rtl:translate-x-1/2 scroll-mt-24 overflow-hidden border-y border-[#DDE7F2] bg-[radial-gradient(circle_at_70%_28%,rgba(245,154,60,0.16),transparent_28%),linear-gradient(135deg,#ffffff_0%,#eaf2ff_100%)] py-12 text-[#071f42] shadow-card md:py-16">
                 <div class="page-shell grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] xl:gap-12">
                     <div class="boblift-product-quote-copy flex items-start gap-5 md:gap-6">

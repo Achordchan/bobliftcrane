@@ -8,10 +8,12 @@ if (post_password_required(get_post())) {
     exit;
 }
 $feedback = boblift_feedback_item(get_post());
+boblift_timing('fb:item');
 if (!$feedback) {
     wp_safe_redirect(add_query_arg('tab', 'customer_feedback', boblift_case_archive_url()));
     exit;
 }
+boblift_timing('fb:header');
 get_header();
 $ui = boblift_site_ui('caseDetail');
 $cases_ui = boblift_site_ui('casesPage');
@@ -23,13 +25,16 @@ $caption = implode(' · ', array_filter([$feedback['model'], $feedback['country'
 $counts = boblift_feedback_counts_text($feedback);
 // The crane by capacity and type leads, as on every feedback card; the model and the flag come with it.
 $feedback_view = boblift_feedback_card_view($feedback);
+boblift_timing('fb:card_view');
 $feedback_flag = $feedback_view['flag'] !== '' ? '<img class="boblift-flag" src="' . esc_url($feedback_view['flag']) . '" width="18" height="13" alt="" loading="lazy" decoding="async">' : boblift_icon('map-pin', 'h-4 w-4 shrink-0 text-gold');
 $model_label = boblift_series_text('Model');
 $first = $media[0] ?? null;
 $pad = static fn(int $n): string => str_pad((string) $n, 2, '0', STR_PAD_LEFT);
 // A written delivery record carries its own headline; plain entries keep the model as the heading.
+boblift_timing('fb:before_title');
 $record_title = boblift_feedback_record(get_the_ID()) !== '' ? (string) preg_replace('/\s*\|\s*BOB-LIFT$/', '', boblift_feedback_seo_text(get_the_ID(), 'title')) : '';
 
+boblift_timing('fb:before_others');
 // More feedback: same model first, then same country, then the rest in list order.
 $others = array_values(array_filter(boblift_feedback_items(), static fn(array $item): bool => $item['id'] !== $feedback['id']));
 usort($others, static function (array $a, array $b) use ($feedback): int {
@@ -39,6 +44,7 @@ usort($others, static function (array $a, array $b) use ($feedback): int {
 $others = array_slice($others, 0, 4);
 ?>
 
+<?php boblift_timing('fb:article'); ?>
 <article class="boblift-feedback-detail page-shell pb-16 pt-6 md:pb-24 md:pt-10">
     <nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-slate-500" aria-label="<?php echo esc_attr($ui['breadcrumbLabel'] ?? 'Breadcrumb'); ?>">
         <a class="transition hover:text-blue-700" href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($ui['home'] ?? 'Home'); ?></a>
@@ -81,6 +87,7 @@ $others = array_slice($others, 0, 4);
         </dl>
     </header>
 
+<?php boblift_timing('fb:before_gallery'); ?>
     <?php // An article without photos or videos goes straight to its body. ?>
     <?php if ($first) : ?>
     <?php $backdrop = $first['thumb'] !== '' ? $first['thumb'] : ($first['type'] === 'video' ? $first['poster'] : $first['src']); ?>
@@ -115,12 +122,15 @@ $others = array_slice($others, 0, 4);
     </section>
     <?php endif; ?>
 
+<?php boblift_timing('fb:after_gallery'); ?>
     <?php // The delivery record in this language comes first (inc/feedback-record.php); then the editor body shared by every language; older entries keep their per-language plain-text body until it is moved into the editor. ?>
     <?php
     $record = boblift_feedback_record(get_the_ID());
     ob_start();
     if ($record !== '') {
-        echo '<div class="boblift-story-prose boblift-feedback-record max-w-[760px] lg:max-w-none">' . boblift_series_content_links(wp_kses_post($record)) . '</div>';
+        $timing_k = microtime(true); $record_kses = wp_kses_post($record); boblift_timing_add('fb:kses', $timing_k);
+        $timing_k = microtime(true); $record_linked = boblift_series_content_links($record_kses); boblift_timing_add('fb:content_links', $timing_k);
+        echo '<div class="boblift-story-prose boblift-feedback-record max-w-[760px] lg:max-w-none">' . $record_linked . '</div>';
     } elseif (trim((string) get_post_field('post_content', get_the_ID())) !== '') {
         echo '<div class="boblift-story-prose max-w-[760px]">';
         the_content();
@@ -129,12 +139,16 @@ $others = array_slice($others, 0, 4);
         echo '<div class="boblift-story-prose max-w-[760px]">' . wp_kses_post(wpautop(esc_html($feedback['legacy_body']))) . '</div>';
     }
     $body_html = (string) ob_get_clean();
+    boblift_timing('fb:body_html');
     $feedback_products = boblift_item_related_products(get_the_ID());
+    boblift_timing('fb:products');
     $quote_url = boblift_url('/contact.html?product=' . rawurlencode($feedback['model']) . '#inquiry');
     $quote_attrs = boblift_item_inquiry_attrs($feedback_products, (string) $feedback['model']);
+    boblift_timing('fb:quote_attrs');
     $ask_model = str_replace('{model}', $feedback_view['title'], $ui['askModelTemplate'] ?? 'Interested in the {model}?');
     ?>
 
+<?php boblift_timing('fb:before_main'); ?>
     <?php // The text starts on the page edge and fills the photo's width; the inquiry card is pinned under the thumbnail column on desktop. ?>
     <div class="mt-12 md:mt-16<?php echo $body_html !== '' ? ' boblift-case-body boblift-feedback-body' : ''; ?>">
         <?php if ($body_html !== '') : ?><div class="boblift-case-main min-w-0"><?php echo $body_html; ?></div><?php endif; ?>
@@ -184,6 +198,7 @@ $others = array_slice($others, 0, 4);
         <?php endif; ?>
     </div>
 
+<?php boblift_timing('fb:after_aside'); ?>
     <?php // Phones (and entries without text) get the product and the inquiry as bands after the text. ?>
     <div class="<?php echo $body_html !== '' ? 'lg:hidden' : ''; ?>">
         <?php if ($feedback_products) : ?>
@@ -198,6 +213,7 @@ $others = array_slice($others, 0, 4);
         </div>
     </div>
 
+<?php boblift_timing('fb:after_bands'); ?>
     <?php if ($others) : ?>
         <section class="mt-14 md:mt-20">
             <div class="mb-6 flex items-end justify-between gap-4">
@@ -223,4 +239,5 @@ $others = array_slice($others, 0, 4);
     <?php endif; ?>
 </article>
 
+<?php boblift_timing('fb:footer'); ?>
 <?php get_footer(); ?>
