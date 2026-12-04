@@ -1,7 +1,6 @@
 <?php
 get_header();
 $products = boblift_all_products();
-boblift_timing('a:all_products');
 // A product rated by working height keeps its height in metres as the numeric fallback, so it stays out of the capacity
 // filter and capacity sorts (boblift_product_listing_capacity()). The raw figure still orders the family in the default sort.
 foreach ($products as &$product) {
@@ -10,7 +9,6 @@ foreach ($products as &$product) {
 }
 unset($product);
 $categories = boblift_categories();
-boblift_timing('a:categories');
 $initial_category = sanitize_title((string) get_query_var('boblift_product_category'));
 if ($initial_category === '' && isset($_GET['category']) && is_string($_GET['category'])) {
     $initial_category = sanitize_title(wp_unslash($_GET['category']));
@@ -121,7 +119,6 @@ foreach ($products as $product) {
         }
     }
 }
-boblift_timing('a:before_hierarchy');
 $category_hierarchy = boblift_product_category_hierarchy();
 $category_url_map = [];
 foreach ($categories as $category) {
@@ -236,7 +233,6 @@ if ($fixed_capacity !== '' && $fixed_capacity_range !== $fixed_capacity && isset
     [$bin_max, $range_max] = array_map(static fn(string $key): string => (string) (explode('-', $key)[1] ?? ''), [$fixed_capacity, $fixed_capacity_range]);
     $spec_filters['capacity']['bins'][$fixed_capacity] = preg_replace('/(?<![\d.])' . preg_quote($bin_max, '/') . '(?![\d.])(?!.*(?<![\d.])' . preg_quote($bin_max, '/') . '(?![\d.]))/u', $range_max, (string) $spec_filters['capacity']['bins'][$fixed_capacity], 1);
 }
-boblift_timing('a:before_spec_counts');
 $spec_counts = array_map(static fn(array $filter): array => array_fill_keys(array_keys($filter['bins']), 0), $spec_filters);
 $boom_counts = array_fill_keys(array_keys($boom_options), 0);
 foreach ($products as $product) {
@@ -254,7 +250,6 @@ foreach ($products as $product) {
         $boom_counts[$boom]++;
     }
 }
-boblift_timing('a:spec_counts_done');
 $legacy_groups = function_exists('boblift_legacy_model_library') ? boblift_legacy_model_library($categories) : [];
 if ($tonnage > 0) {
     $legacy_groups = [];
@@ -265,9 +260,7 @@ $legacy_total = array_sum(array_map(static fn(array $group): int => count($group
 // "Browse by capacity": on the whole list and on a tonnage page, links to every tonnage page (inc/tonnage-pages.php), the
 // page's own bin the current one. A category page keeps its visitor in the category: its chips are buttons for the bins it
 // lists models in, ticking that bin's capacity filter here (theme.js) instead of opening the all-category tonnage page.
-boblift_timing('a:legacy_done');
 $capacity_links = function_exists('boblift_tonnage_links') ? boblift_tonnage_links() : [];
-boblift_timing('a:tonnage_links_done');
 $capacity_chips_filter = $tonnage === 0 && !$on_all_products;
 if ($capacity_chips_filter) {
     $capacity_links = array_filter($capacity_links, static function (int $size) use ($products, $in_bin): bool {
@@ -386,7 +379,6 @@ $filter_bar = static function () use ($filter_dropdown, $category_filter_tree, $
             </nav>
         <?php endif; ?>
         <?php
-boblift_timing('a:before_hero');
         boblift_page_hero([
             'label' => $banner_initial['label'],
             'title' => $banner_initial['title'],
@@ -467,9 +459,7 @@ boblift_timing('a:before_hero');
 
         <div class="min-w-0 scroll-mt-6" data-products-results>
             <div class="products-grid grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:gap-6 min-[1700px]:grid-cols-4" data-products-grid>
-<?php boblift_timing('a:before_cards'); ?>
-                <?php foreach ($products as $index => $product) : $timing_card = microtime(true); boblift_product_card($product, '', $index === 0); boblift_timing_add('card:total', $timing_card); endforeach; ?>
-<?php boblift_timing('a:after_cards'); ?>
+                <?php foreach ($products as $index => $product) : boblift_product_card($product, '', $index === 0); endforeach; ?>
             </div>
             <?php if ($initial_category !== '' && $products) :
                 // A category page's current models as an ItemList, in the order the grid lists them.
@@ -510,7 +500,6 @@ boblift_timing('a:before_hero');
                 <p class="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm text-slate-500" data-legacy-entry><span><?php echo esc_html(boblift_localized_static_text('Looking for an older model?')); ?></span><button class="inline-flex items-center gap-1.5 font-black text-blue-700 transition hover:text-[#071f42]" type="button" aria-controls="previous-models" data-legacy-open><?php echo esc_html(boblift_localized_static_text('Previous models')); ?> <span class="font-semibold text-slate-500 [font-variant-numeric:tabular-nums]" data-legacy-count><?php echo esc_html((string) $legacy_total); ?></span><?php echo boblift_icon('arrow-right', 'h-4 w-4 rtl:-scale-x-100'); ?></button></p>
             <?php endif; ?>
         </div>
-<?php boblift_timing('a:before_legacy_panel'); ?>
         <?php if (function_exists('boblift_render_legacy_panel')) { boblift_render_legacy_panel($legacy_groups); } ?>
 
         <div class="boblift-archive-about">
@@ -545,16 +534,13 @@ boblift_timing('a:before_hero');
             if ($video_term) {
                 $video_family = boblift_brochure_family_of_slug($initial_category);
                 $video_brochure = $video_family !== '' ? (boblift_brochure_items([$video_family])[$video_family] ?? null) : null;
-boblift_timing('a:before_video');
                 boblift_render_category_video($video_term['term'], $video_brochure, $video_intro);
             } else {
                 boblift_render_brochures(['context' => 'archive', 'initial_category' => $initial_category]);
             }
             ?>
         </div>
-<?php boblift_timing('a:before_extras'); ?>
         <?php boblift_render_archive_extras(array_values(array_filter($categories, static fn(array $item): bool => $initial_category !== '' && (string) ($item['slug'] ?? '') === $initial_category)), $initial_category); ?>
-<?php boblift_timing('a:after_extras'); ?>
         <?php
         // Last on the page, after our own content: the sister site for compact site equipment. The link opens the leave dialog (footer.php) like the header switcher.
         $t = static fn(string $text): string => boblift_localized_static_text($text);
