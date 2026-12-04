@@ -30,7 +30,7 @@ boblift_timing('ar:L19');
 $title = $localize(get_the_title());
 boblift_timing('ar:L20');
 $excerpt = boblift_article_card_excerpt($localize(get_the_excerpt()), $title);
-[$content, $toc] = boblift_news_article_toc($localize((string) apply_filters('the_content', get_the_content())));
+[$content, $toc] = boblift_news_article_toc($localize(boblift_cached_content(get_post(), static fn(): string => (string) apply_filters('the_content', get_the_content()))));
 boblift_timing('ar:L22');
 $show_toc = count($toc) >= 3;
 boblift_timing('ar:L23');

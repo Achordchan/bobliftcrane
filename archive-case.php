@@ -44,8 +44,7 @@ boblift_timing('cs:L24');
 $product_models = [];
 boblift_timing('cs:L25');
 $product_group = static function (int $id, string $model): string {
-    $product = $id > 0 ? (boblift_item_related_products($id, 1)[0] ?? null) : null;
-    $title = $product instanceof WP_Post ? trim((string) boblift_series_card_view(boblift_product_from_post($product, false))['full_title']) : '';
+    $title = boblift_item_product_title($id);
     return $title !== '' ? $title : $model;
 };
 boblift_timing('cs:L30');
