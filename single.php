@@ -2,53 +2,33 @@
 get_header();
 the_post();
 
-boblift_timing('ar:L5');
 $ui = boblift_site_ui('newsDetail');
-boblift_timing('ar:L6');
 $article_ui = boblift_site_ui('newsArticle');
 // Customised old sidebar copy (newsDetail.ctaTitle / ctaButton / sourceValue) is carried into the newsArticle fields by
 // boblift_site_ui(); the old CTA label has no new field and is shown as it was.
 // Read from what was stored (not the merged, localised defaults) so a translated default does not count as customised.
-boblift_timing('ar:L10');
 $stored_options = function_exists('boblift_mls_get_raw_options') ? boblift_mls_get_raw_options() : get_option('boblift_theme_options', []);
-boblift_timing('ar:L11');
 $legacy_cta_label = trim((string) ($stored_options['site_ui']['newsDetail']['ctaLabel'] ?? ''));
 // The stored value only decides whether it was customised; the label shown is the localised one from boblift_site_ui().
-boblift_timing('ar:L13');
 $legacy_cta_label = in_array($legacy_cta_label, ['', 'Need help choosing a crane?', function_exists('boblift_localized_static_text') ? trim((string) boblift_localized_static_text('Need help choosing a crane?')) : ''], true) ? '' : trim((string) ($ui['ctaLabel'] ?? $legacy_cta_label));
-boblift_timing('ar:L14');
 $post_id = get_the_ID();
-boblift_timing('ar:L15');
 $localize = static fn(string $text): string => function_exists('boblift_localize_product_text_fragments') ? (string) boblift_localize_product_text_fragments($text) : $text;
-boblift_timing('ar:L16');
 $category_term = get_the_category($post_id)[0] ?? null;
-boblift_timing('ar:L17');
 $category = $category_term instanceof WP_Term ? $category_term->name : (string) ($ui['news'] ?? 'News');
-boblift_timing('ar:L18');
 $category = function_exists('boblift_localized_static_text') ? boblift_localized_static_text($category) : $category;
-boblift_timing('ar:L19');
 $title = $localize(get_the_title());
-boblift_timing('ar:L20');
 $excerpt = boblift_article_card_excerpt($localize(get_the_excerpt()), $title);
 [$content, $toc] = boblift_news_article_toc($localize(boblift_cached_content(get_post(), static fn(): string => (string) apply_filters('the_content', get_the_content()))));
-boblift_timing('ar:L22');
 $show_toc = count($toc) >= 3;
-boblift_timing('ar:L23');
 $published = get_the_date('Y-m-d');
 // Only a hand-set substantive update shows (inc/substantive-update.php); link inserts and small fixes do not move it.
-boblift_timing('ar:L25');
 $modified = boblift_substantive_update_date($post_id);
-boblift_timing('ar:L26');
 $minutes = boblift_news_reading_minutes($content);
-boblift_timing('ar:L27');
 $reading = str_replace('{minutes}', (string) $minutes, (string) ($article_ui['readingTemplate'] ?? '{minutes} min read'));
 // The featured image leads the story unless the text already shows the same picture (most imported stories open with it).
-boblift_timing('ar:L29');
 $image_src = wp_get_attachment_image_src((int) get_post_thumbnail_id($post_id), 'full') ?: ['', 0, 0];
-boblift_timing('ar:L30');
 $image = (string) $image_src[0];
 // Same picture = same upload path (year/month folder and file name), whatever the host, CDN query or size variant.
-boblift_timing('ar:L32');
 $image_stem = static function (string $url): string {
     $path = strtolower((string) wp_parse_url($url, PHP_URL_PATH));
     $uploads = strpos($path, '/uploads/');
@@ -56,23 +36,15 @@ $image_stem = static function (string $url): string {
     return (string) preg_replace('/(?:-scaled)?(?:-\d+x\d+)?\.[a-z0-9]+$/', '', $path);
 };
 preg_match_all('/<img\b[^>]*\bsrc=["\']([^"\']+)["\']/i', $content, $content_images);
-boblift_timing('ar:L39');
 $lead_image = $image !== '' && !in_array($image_stem($image), array_map($image_stem, $content_images[1]), true) ? $image : '';
 // The featured image's caption (Media Library) shows under it, e.g. "AI-generated illustration"; translated through the static text dictionaries.
-boblift_timing('ar:L41');
 $lead_caption = $lead_image !== '' ? trim(wp_strip_all_tags((string) wp_get_attachment_caption((int) get_post_thumbnail_id($post_id)))) : '';
-boblift_timing('ar:L42');
 $lead_caption = $lead_caption !== '' && function_exists('boblift_localized_static_text') ? boblift_localized_static_text($lead_caption) : $lead_caption;
-boblift_timing('ar:L43');
 $news_url = boblift_url('/news');
-boblift_timing('ar:L44');
 $products = boblift_news_related_products($title, $content, 3, (int) $post_id);
-boblift_timing('ar:L45');
 $contact = boblift_contact_settings();
 
-boblift_timing('ar:L47');
 $related_count = max(0, min(3, (int) ($ui['relatedArticleCount'] ?? 3)));
-boblift_timing('ar:L48');
 $related_query_args = [
     'post_type' => 'post',
     'post_status' => 'publish',
@@ -82,15 +54,12 @@ $related_query_args = [
     'order' => 'DESC',
     'ignore_sticky_posts' => true,
 ];
-boblift_timing('ar:L57');
 if ($category_term instanceof WP_Term) {
     $related_query_args['cat'] = (int) $category_term->term_id;
 }
-boblift_timing('ar:L60');
 $related_query = $related_count > 0 ? new WP_Query($related_query_args) : null;
 ?>
 
-<?php boblift_timing('ar:L63'); ?>
 <article class="boblift-news-article page-shell pb-12 pt-5 md:pb-16 md:pt-8" aria-labelledby="news-article-title">
     <nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-slate-500" aria-label="<?php echo esc_attr((string) ($ui['breadcrumbLabel'] ?? 'Breadcrumb')); ?>">
         <a class="transition hover:text-blue-700" href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html((string) ($ui['home'] ?? 'Home')); ?></a>
@@ -125,7 +94,6 @@ $related_query = $related_count > 0 ? new WP_Query($related_query_args) : null;
             <?php endif; ?>
         <?php };
         $render_contact = static function () use ($contact, $article_ui, $legacy_cta_label): void { ?>
-<?php boblift_timing('ar:L97'); ?>
 <section class="rounded border border-navy bg-navy p-5 text-white">
                 <?php if ($legacy_cta_label !== '') : ?><p class="mb-2 text-xs font-black uppercase tracking-[0.14em] text-white/70"><?php echo esc_html($legacy_cta_label); ?></p><?php endif; ?>
                 <h2 class="text-lg font-black leading-snug"><?php echo esc_html((string) ($article_ui['contactTitle'] ?? '')); ?></h2>
@@ -298,5 +266,4 @@ $related_query = $related_count > 0 ? new WP_Query($related_query_args) : null;
         </section>
     <?php endif; ?>
 
-<?php boblift_timing('ar:footer'); ?>
 <?php get_footer(); ?>

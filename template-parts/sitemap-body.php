@@ -2,17 +2,12 @@
 /**
  * The HTML sitemap's content (page-sitemap.php), built once per language and kept with the products cache.
  */
-boblift_timing('sm:L9');
 $sitemap_ui = function_exists('boblift_sitemap_page_options') ? boblift_sitemap_page_options() : [];
-boblift_timing('sm:L10');
 $groups_ui = boblift_site_ui('sitemapGroups');
 // Copy an editor saved on the old Sitemap settings stays on the page; values equal to the old built-in copy (English or
 // localized) are not customisations. Fields the redesign dropped are mapped to the nearest new place.
-boblift_timing('sm:L13');
 $saved_sitemap = boblift_option('sitemap_page', []);
-boblift_timing('sm:L14');
 $saved_sitemap = is_array($saved_sitemap) ? $saved_sitemap : [];
-boblift_timing('sm:L15');
 $legacy_sitemap_defaults = [
     'products_title' => ['Products'],
     'product_range_title' => ['Products and categories'],
@@ -29,16 +24,13 @@ $legacy_sitemap_defaults = [
     'xml_note_label' => ['XML Sitemap:'],
     'xml_note' => ['use WordPress Core at /sitemap.xml, or a mature SEO plugin such as Yoast SEO or Rank Math on production.', 'uses WordPress Core, or a mature SEO plugin such as Yoast SEO or Rank Math on production.'],
 ];
-boblift_timing('sm:L31');
 $legacy = [];
-boblift_timing('sm:L32');
 foreach ($legacy_sitemap_defaults as $legacy_key => $legacy_defaults) {
     $value = trim((string) ($saved_sitemap[$legacy_key] ?? ''));
     $forms = array_merge($legacy_defaults, function_exists('boblift_localized_static_text') ? array_map('boblift_localized_static_text', $legacy_defaults) : []);
     $legacy[$legacy_key] = in_array($value, $forms, true) ? '' : $value;
 }
 // Section headings: the old product and news headings (section, range and category titles) feed the single new heading.
-boblift_timing('sm:L38');
 foreach ([
     'productsTitle' => ['products_title', 'product_range_title', 'product_categories_title'],
     'newsTitle' => ['news_title', 'news_categories_title'],
@@ -51,21 +43,16 @@ foreach ([
         }
     }
 }
-boblift_timing('sm:L50');
 $legacy_products_label = $legacy['product_range_label'];
 // The old page ended with a "How this updates" note (and showed an "Updated: Auto" figure); customised text stays as notes.
-boblift_timing('sm:L52');
 $legacy_help = ['help_title' => $legacy['help_title']];
-boblift_timing('sm:L53');
 $legacy_help_notes = array_values(array_filter([
     ['label' => $legacy['auto_label'], 'text' => $legacy['auto_value']],
     ['label' => $legacy['html_note_label'], 'text' => $legacy['html_note']],
     ['label' => $legacy['xml_note_label'], 'text' => $legacy['xml_note']],
 ], static fn(array $note): bool => $note['text'] !== '' || $note['label'] !== ''));
-boblift_timing('sm:L58');
 $show_legacy_help = $legacy_help['help_title'] !== '' || $legacy_help_notes !== [];
 
-boblift_timing('sm:L60');
 $sitemap_label = static function (string $label): string {
     if (function_exists('boblift_localize_product_text_fragments')) {
         $label = (string) boblift_localize_product_text_fragments($label);
@@ -74,28 +61,22 @@ $sitemap_label = static function (string $label): string {
 };
 
 // Pages, sorted into four columns by their English slug; anything new lands under Company.
-boblift_timing('sm:L68');
 $page_columns = [
     'company' => ['title' => (string) ($groups_ui['companyTitle'] ?? 'Company'), 'slugs' => ['about', 'why-choose-us', 'factory-tour', 'global-customer-visits', 'social-media'], 'links' => []],
     'services' => ['title' => (string) ($groups_ui['servicesTitle'] ?? 'Service and support'), 'slugs' => ['quality-testing', 'mounting-shipping', 'service', 'videos', 'contact'], 'links' => []],
     'resources' => ['title' => (string) ($groups_ui['resourcesTitle'] ?? 'Products, cases and news'), 'slugs' => ['products', 'cases', 'news'], 'links' => []],
     'legal' => ['title' => (string) ($groups_ui['legalTitle'] ?? 'Legal'), 'slugs' => ['privacy-policy', 'terms-of-use', 'sitemap'], 'links' => []],
 ];
-boblift_timing('sm:L74');
 $front_id = (int) get_option('page_on_front');
-boblift_timing('sm:L75');
 if ($front_id > 0 && function_exists('pll_get_post')) {
     $front_id = (int) (pll_get_post($front_id) ?: $front_id);
 }
-boblift_timing('sm:L78');
 $pages = get_pages([
     'sort_column' => 'menu_order,post_title',
     'post_status' => 'publish',
     'exclude' => function_exists('boblift_utility_page_ids') ? boblift_utility_page_ids() : [],
 ]);
-boblift_timing('sm:L83');
 $page_rows = [];
-boblift_timing('sm:L84');
 foreach ($pages as $page) {
     if (!$page instanceof WP_Post) {
         continue;
@@ -118,15 +99,12 @@ foreach ($pages as $page) {
     $page_rows[] = [$column, $order, $sitemap_label(get_the_title($page)), get_permalink($page)];
 }
 usort($page_rows, static fn(array $a, array $b): int => $a[1] <=> $b[1]);
-boblift_timing('sm:L106');
 foreach ($page_rows as [$column, , $label, $url]) {
     $page_columns[$column]['links'][] = [$label, $url];
 }
-boblift_timing('sm:L109');
 $page_columns = array_filter($page_columns, static fn(array $column): bool => $column['links'] !== []);
 
 // Products: one block per category that holds products, labelled with its family.
-boblift_timing('sm:L112');
 $products_in = static function (WP_Term $term): array {
     $posts = get_posts([
         'post_type' => 'product',
@@ -137,14 +115,10 @@ $products_in = static function (WP_Term $term): array {
     usort($posts, static fn(WP_Post $a, WP_Post $b): int => strnatcasecmp($a->post_title, $b->post_title));
     return $posts;
 };
-boblift_timing('sm:L122');
 $product_blocks = [];
-boblift_timing('sm:L123');
 $seen_products = [];
-boblift_timing('sm:L124');
 $product_total = 0;
 // The sitemap follows the real category tree, whatever labels or groups the navigation menu uses.
-boblift_timing('sm:L126');
 foreach (function_exists('boblift_build_product_menu_families') ? boblift_build_product_menu_families() : [] as $family) {
     $family_term = get_term_by('slug', (string) ($family['slug'] ?? ''), 'product_category');
     $family_term = $family_term instanceof WP_Term ? $family_term : null;
@@ -197,9 +171,7 @@ foreach (function_exists('boblift_build_product_menu_families') ? boblift_build_
 }
 
 // Published products outside every listed category (category assignment is optional) still get their sitemap links.
-boblift_timing('sm:L178');
 $unlisted_products = array_values(array_filter(get_posts(['post_type' => 'product', 'post_status' => 'publish', 'numberposts' => -1]), static fn(WP_Post $post): bool => !isset($seen_products[$post->ID])));
-boblift_timing('sm:L179');
 if ($unlisted_products !== []) {
     usort($unlisted_products, static fn(WP_Post $a, WP_Post $b): int => strnatcasecmp($a->post_title, $b->post_title));
     $product_total += count($unlisted_products);
@@ -213,13 +185,10 @@ if ($unlisted_products !== []) {
 }
 
 // The tonnage pages (inc/tonnage-pages.php), each listing one capacity bin across every category.
-boblift_timing('sm:L192');
 $sitemap_capacity_links = [];
-boblift_timing('sm:L193');
 foreach (function_exists('boblift_tonnage_links') ? boblift_tonnage_links() : [] as $size => [, $capacity_url]) {
     $sitemap_capacity_links[] = [boblift_tonnage_heading((int) $size), $capacity_url];
 }
-boblift_timing('sm:L196');
 if ($sitemap_capacity_links !== []) {
     $product_blocks[] = [
         'eyebrow' => '',
@@ -230,21 +199,15 @@ if ($sitemap_capacity_links !== []) {
     ];
 }
 
-boblift_timing('sm:L206');
 $news_categories = get_terms(['taxonomy' => 'category', 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC']);
 // Retired categories (Marine Solution...) only redirect to the group they joined, so they are not listed.
-boblift_timing('sm:L208');
 $news_categories = is_wp_error($news_categories) ? [] : array_values(array_filter($news_categories, static fn($term): bool => $term instanceof WP_Term && $term->slug !== 'uncategorized' && !(function_exists('boblift_seo_retired_news_categories') && isset(boblift_seo_retired_news_categories()[boblift_source_term_slug($term)]))));
-boblift_timing('sm:L209');
 $news = get_posts(['post_type' => 'post', 'post_status' => 'publish', 'numberposts' => 80, 'orderby' => 'date', 'order' => 'DESC']);
-boblift_timing('sm:L210');
 $cases = get_posts(['post_type' => 'case', 'post_status' => 'publish', 'numberposts' => 80, 'orderby' => 'date', 'order' => 'DESC']);
 
-boblift_timing('sm:L212');
 $total_links = array_sum(array_map(static fn(array $column): int => count($column['links']), $page_columns))
     + $product_total + count($product_blocks) + count($news_categories) + count($news) + count($cases);
 
-boblift_timing('sm:L215');
 $section_heading = static function (string $title, int $count, string $link_label = '', string $link_url = ''): void { ?>
     <div class="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line pb-4">
         <h2 class="text-[clamp(1.5rem,2.2vw,2.25rem)] font-black leading-tight tracking-[-0.015em] text-ink"><?php echo esc_html($title); ?> <span class="ml-1 align-middle text-sm font-bold tabular-nums text-slate-500"><?php echo esc_html((string) $count); ?></span></h2>
@@ -254,7 +217,6 @@ $section_heading = static function (string $title, int $count, string $link_labe
     </div>
 <?php };
 ?>
-<?php boblift_timing('sm:L224'); ?>
 <div class="bg-white text-ink">
     <div class="page-shell pt-5 md:pt-8">
         <?php

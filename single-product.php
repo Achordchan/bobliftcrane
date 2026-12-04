@@ -25,7 +25,6 @@ if (!$product) {
     return;
 }
 // A marine series page runs this template once per configuration first, keeping their blocks (inc/product-series.php).
-boblift_timing(boblift_timing_scope() . ':product_ready');
 $product_series = boblift_series_for_product((int) ($product['id'] ?? 0));
 $series_member = $product_series ? boblift_series_member($product_series, (int) $product['id']) : null;
 if ($product_series && !boblift_series_capturing() && !empty($series_member['is_home'])) {
@@ -253,7 +252,6 @@ $faqs = array_values(array_filter(array_map(static function ($faq): ?array {
 }, $faqs)));
 // Body text (正文) from the editor, only once an editor has switched it on: old-site copy stays hidden.
 // Imported old-site copy stays hidden until a product is reviewed (saved after its import, or ticked in the editor); products that already had their own content keep showing it. See boblift_product_content_ready().
-boblift_timing(boblift_timing_scope() . ':before_body');
 $detail_body_html = boblift_product_content_ready(get_the_ID(), '_detail_body_ready') ? trim((string) ($product['content'] ?? '')) : '';
 // Text, or media-only bodies (images, galleries, embedded video), count as content.
 [$detail_body_html, $product_body_videos] = boblift_split_body_videos($detail_body_html, get_the_title());
@@ -309,7 +307,6 @@ if ($product_animation && in_array($product_animation['src'], array_column($prod
 }
 $product_videos = array_merge($product_animation ? [$product_animation] : [], $product_body_videos, boblift_product_videos(get_the_ID()));
 // Other models from this product's most specific category, nearest in capacity first, shown in capacity order.
-boblift_timing(boblift_timing_scope() . ':before_related');
 $related_products = [];
 $related_term = null;
 $related_terms = get_the_terms(get_the_ID(), 'product_category');
@@ -373,7 +370,6 @@ if (!$related_products && $related_term instanceof WP_Term && !boblift_series_ca
     }
 }
 // Previous models (inc/product-lifecycle.php): this model beside the other configurations of its capacity.
-boblift_timing(boblift_timing_scope() . ':after_related');
 $is_legacy_model = !$product_series && boblift_product_is_legacy((int) get_the_ID());
 $model_history = !$product_series && $related_term instanceof WP_Term ? boblift_product_model_history((int) get_the_ID(), $related_term) : [];
 // The English product's categories with their ancestors, so a model filed under a sub-type still counts for its family and step set.
@@ -404,7 +400,6 @@ $has_product_guide = $product_guide['intro'] !== '' || $product_guide['cards'] |
 // The editor's short summary opens Product details (it used to sit in the hero), whether or not there is body text.
 $product_summary = trim((string) ($product['short_description'] ?? ''));
 $has_overview_copy = $has_product_guide || $product_summary !== '';
-boblift_timing(boblift_timing_scope() . ':before_specs');
 $spec_groups = boblift_product_spec_groups(get_the_ID(), $technical_specs, $hero_model !== '');
 // Reach, boom angle, outrigger span and the load chart, read off the drawing (see boblift_product_drawing_data()).
 $drawing_data = boblift_product_drawing_data((int) get_the_ID());
@@ -456,7 +451,6 @@ if ($buying_terms) {
 // Model questions from the data, shown as their own group beside the shared ones.
 // The product's own questions (boblift_product_copy, inc/rest-product-copy.php) follow the generated ones; a generated
 // question on a topic the product's own list already answers (hydraulic supply, warranty) is left out.
-boblift_timing(boblift_timing_scope() . ':before_faq');
 $own_faqs = boblift_product_copy_faq((int) get_the_ID());
 $own_faq_topics = boblift_product_faq_answered_topics($own_faqs, boblift_product_english_spec((int) get_the_ID(), 'Hydraulic System Flow'), boblift_product_english_spec((int) get_the_ID(), 'Hydraulic System Pressure'));
 $model_faqs = array_merge(boblift_product_guide_faqs($product, $product_guide, $crane_family, $hero_terms_apply, $own_faq_topics), $own_faqs);
@@ -475,7 +469,6 @@ if ($series_page && !boblift_series_capturing()) {
         $schema_faqs = (array) ($series_state['faqs'][$series_shown] ?? []);
     }
 }
-boblift_timing(boblift_timing_scope() . ':before_cases');
 $cases_ui = boblift_site_ui('casesPage');
 $product_cases = boblift_product_cases(get_the_ID());
 $product_feedback = boblift_product_feedback(get_the_ID());
@@ -497,7 +490,6 @@ $anchors[] = ['id' => 'faq', 'label' => (string) ($ui['faqLabel'] ?? 'FAQ')];
 if ($model_history) {
     $anchors[] = ['id' => 'model-history', 'label' => boblift_localized_static_text('Model history')];
 }
-boblift_timing(boblift_timing_scope() . ':before_output');
 $related_ui = boblift_site_ui('newsDetail');
 $case_detail_ui = boblift_site_ui('caseDetail');
 $anchors[] = ['id' => 'quote', 'label' => (string) ($ui['quoteAnchorLabel'] ?? 'Get a Quote')];
