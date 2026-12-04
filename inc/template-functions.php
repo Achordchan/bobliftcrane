@@ -1056,6 +1056,7 @@ function boblift_image_fit_save(): void
 
 function boblift_product_from_post(WP_Post $post): array
 {
+    $timing_started = microtime(true);
     $terms = get_the_terms($post, 'product_category');
     $product_terms = (!is_wp_error($terms) && is_array($terms)) ? array_values(array_filter($terms, static fn($term): bool => $term instanceof WP_Term)) : [];
     usort($product_terms, static fn(WP_Term $a, WP_Term $b): int => ((int) $b->parent <=> (int) $a->parent) ?: strcasecmp($a->name, $b->name));
@@ -1137,7 +1138,7 @@ function boblift_product_from_post(WP_Post $post): array
         $content = '';
     }
 
-    return boblift_apply_product_runtime_meta([
+    $product = boblift_apply_product_runtime_meta([
         'id' => $post->ID,
         'slug' => $post->post_name,
         'title' => $title,
@@ -1170,6 +1171,8 @@ function boblift_product_from_post(WP_Post $post): array
         'inquiry_url' => boblift_url('/contact.html?product=' . rawurlencode($title) . '#inquiry'),
         'content' => $content,
     ], $post);
+    boblift_timing_add('boblift_product_from_post', $timing_started);
+    return $product;
 }
 
 function boblift_product_url(array $product): string
@@ -1462,7 +1465,9 @@ function boblift_cached_data(string $group, array $vary, callable $build): mixed
         return $cached['data'];
     }
     $mark = boblift_cache_assets_mark();
+    $timing_started = microtime(true);
     $data = $build();
+    boblift_timing_add('cache_miss_data:' . $group, $timing_started);
     boblift_cache_set($name, ['data' => $data] + boblift_cache_assets_since($mark));
     return $data;
 }
@@ -1480,9 +1485,11 @@ function boblift_cached_html(string $group, array $vary, callable $render): stri
         return (string) $cached['html'];
     }
     $mark = boblift_cache_assets_mark();
+    $timing_started = microtime(true);
     ob_start();
     $render();
     $html = (string) ob_get_clean();
+    boblift_timing_add('cache_miss_html:' . $group, $timing_started);
     boblift_cache_set($name, ['html' => $html] + boblift_cache_assets_since($mark));
     return $html;
 }
