@@ -576,6 +576,15 @@ function boblift_render_archive_made(): void
  */
 function boblift_render_archive_extras(array $categories, string $initial_category): void
 {
+    // The comparison, guide, factory steps and articles change only with content, which retires the products cache, so the
+    // whole block is built once per category and language and kept with it.
+    $slugs = array_values(array_map(static fn(array $category): string => (string) ($category['slug'] ?? ''), $categories));
+    echo boblift_cached_html('archive-extras', [$initial_category, $slugs], static fn() => boblift_render_archive_extras_build($categories, $initial_category)); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
+}
+
+/** The blocks under a category listing; see boblift_render_archive_extras(). */
+function boblift_render_archive_extras_build(array $categories, string $initial_category): void
+{
     $found = [];
     foreach ($categories as $category) {
         $slug = (string) ($category['slug'] ?? '');
@@ -596,11 +605,16 @@ function boblift_render_archive_extras(array $categories, string $initial_catego
             }
         }
     };
+    boblift_timing('x:start');
     $blocks(static fn(array $term) => boblift_render_archive_compare($term['term']));
+    boblift_timing('x:compare');
     // Only the page's own category carries the #buying-guide anchor and the FAQPage data; any other category's guide is a hidden panel.
     $blocks(static fn(array $term, string $slug) => function_exists('boblift_render_buying_guide') ? boblift_render_buying_guide($term['term'], $slug === $initial_category) : null);
+    boblift_timing('x:guide');
     boblift_render_archive_made();
+    boblift_timing('x:made');
     $blocks(static fn(array $term, string $slug) => boblift_render_archive_articles($term['family'], $slug));
+    boblift_timing('x:articles');
 }
 
 /** Product page: up to four articles about the product's family, in the page's card style, after the related models (four across, like them). */
