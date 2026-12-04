@@ -3037,7 +3037,7 @@ body.boblift-filter-drawer-locked {
 .boblift-product-body { color: #334155; font-size: .9375rem; font-weight: 400; line-height: 1.75; }
 @media (min-width: 768px) { .boblift-product-body { font-size: 1rem; line-height: 1.75; } }
 .boblift-product-body > * + * { margin-top: 1rem; }
-.boblift-product-body > :is(p, ul, ol) { max-width: 72ch; }
+/* Copy runs the full column width, the same as the videos, tables and section rules beside it (a 72ch cap left a gap at the right on wide screens). */
 .boblift-product-body h3 { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e4ebf4; color: #071f42; font-size: 1.125rem; font-weight: 900; letter-spacing: -0.005em; line-height: 1.35; }
 .boblift-product-body h3 + * { margin-top: 0.75rem; }
 .boblift-product-body strong { color: #071f42; font-weight: 600; }
