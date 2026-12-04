@@ -1029,14 +1029,7 @@ function boblift_image_fit(string $url): string
         // Theme assets are not media-library attachments, so only uploads are looked up.
         $theme_asset = str_starts_with($url, trailingslashit(get_template_directory_uri()))
             || str_starts_with($url, trailingslashit(get_stylesheet_directory_uri()));
-        $id = $theme_asset ? 0 : attachment_url_to_postid($url);
-        if (!$id && !$theme_asset) {
-            // Resized copies ("-768x768.png") belong to the full-size attachment; retry only when that changes the URL.
-            $full_size = (string) preg_replace('/-\d+x\d+(\.[a-z]+)$/i', '$1', (string) strtok($url, '?'));
-            if ($full_size !== $url) {
-                $id = attachment_url_to_postid($full_size);
-            }
-        }
+        $id = $theme_asset ? 0 : boblift_image_attachment_id($url);
         $fit = $id ? (string) get_post_meta($id, '_boblift_image_fit', true) : '';
         if ($fit !== 'cutout' && $fit !== 'photo') {
             $fit = preg_match('/transparent|\.png(?:$|[?&])/i', $url) ? 'cutout' : 'photo';
@@ -1044,6 +1037,38 @@ function boblift_image_fit(string $url): string
         $cache[$url] = $fit;
     }
     return $cache[$url];
+}
+
+/**
+ * The media-library attachment behind an upload's address, or 0. attachment_url_to_postid() scans every attachment's file
+ * name (about 50 ms each on the live site), and the fits above are retired with the products cache on every content
+ * change, so a gallery of 30 pictures cost 1-1.5 s again after each save. An address keeps its attachment for good
+ * (WordPress never reuses an upload's file name), so a found ID is remembered for a month on its own, outside that
+ * version, and checked against the attachment's file before use: a deleted or moved attachment is looked up again.
+ * Addresses with no attachment are not remembered, so a picture uploaded later is still found.
+ */
+function boblift_image_attachment_id(string $url): int
+{
+    // Resized copies ("-768x768.png") belong to the full-size attachment; retry only when that changes the URL.
+    $path = (string) strtok($url, '?');
+    $full_size = (string) preg_replace('/-\d+x\d+(\.[a-z]+)$/i', '$1', $path);
+    $key = 'boblift_imgid_' . md5($url);
+    $known = (int) get_transient($key);
+    if ($known > 0) {
+        $file = (string) get_post_meta($known, '_wp_attached_file', true);
+        if ($file !== '' && get_post_type($known) === 'attachment' && (str_ends_with($path, '/' . $file) || str_ends_with($full_size, '/' . $file))) {
+            return $known;
+        }
+        delete_transient($key);
+    }
+    $id = attachment_url_to_postid($url);
+    if (!$id && $full_size !== $url) {
+        $id = attachment_url_to_postid($full_size);
+    }
+    if ($id) {
+        set_transient($key, (int) $id, MONTH_IN_SECONDS);
+    }
+    return (int) $id;
 }
 
 function boblift_image_fit_save(): void
@@ -1060,7 +1085,6 @@ function boblift_image_fit_save(): void
  */
 function boblift_product_from_post(WP_Post $post, bool $with_content = true): array
 {
-    $timing_started = microtime(true);
     $terms = get_the_terms($post, 'product_category');
     $product_terms = (!is_wp_error($terms) && is_array($terms)) ? array_values(array_filter($terms, static fn($term): bool => $term instanceof WP_Term)) : [];
     usort($product_terms, static fn(WP_Term $a, WP_Term $b): int => ((int) $b->parent <=> (int) $a->parent) ?: strcasecmp($a->name, $b->name));
@@ -1175,7 +1199,6 @@ function boblift_product_from_post(WP_Post $post, bool $with_content = true): ar
         'inquiry_url' => boblift_url('/contact.html?product=' . rawurlencode($title) . '#inquiry'),
         'content' => $content,
     ], $post);
-    boblift_timing_add('boblift_product_from_post', $timing_started);
     return $product;
 }
 
@@ -1469,9 +1492,7 @@ function boblift_cached_data(string $group, array $vary, callable $build): mixed
         return $cached['data'];
     }
     $mark = boblift_cache_assets_mark();
-    $timing_started = microtime(true);
     $data = $build();
-    boblift_timing_add('cache_miss_data:' . $group, $timing_started);
     boblift_cache_set($name, ['data' => $data] + boblift_cache_assets_since($mark));
     return $data;
 }
@@ -1489,11 +1510,9 @@ function boblift_cached_html(string $group, array $vary, callable $render): stri
         return (string) $cached['html'];
     }
     $mark = boblift_cache_assets_mark();
-    $timing_started = microtime(true);
     ob_start();
     $render();
     $html = (string) ob_get_clean();
-    boblift_timing_add('cache_miss_html:' . $group, $timing_started);
     boblift_cache_set($name, ['html' => $html] + boblift_cache_assets_since($mark));
     return $html;
 }
