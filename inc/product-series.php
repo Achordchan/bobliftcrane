@@ -768,6 +768,16 @@ function boblift_series_old_paths(): array
     if ($paths !== null) {
         return $paths;
     }
+    // Building the map reads every configuration's series address in every language (about half a second on a delivery
+    // record with links, 2026-12-04), so it is kept with the products cache, which a product or term change retires.
+    // Before wp_loaded Polylang's homes may not be set up yet, so an early call builds for this request only.
+    $paths = did_action('wp_loaded') ? (array) boblift_cached_data('series-old-paths', [], 'boblift_series_old_paths_build') : boblift_series_old_paths_build();
+    return $paths;
+}
+
+/** boblift_series_old_paths() without the cache. */
+function boblift_series_old_paths_build(): array
+{
     $paths = [];
     $bases = boblift_series_site_hosts();
     $homes = [];
@@ -1455,7 +1465,6 @@ function boblift_series_begin(array $series): void
         ob_start();
         include get_template_directory() . '/single-product.php';
         ob_end_clean();
-        boblift_timing($member['model'] . ':done');
     }
     $GLOBALS['boblift_series_render']['capturing'] = '';
     [$post, $wp_query->post, $wp_query->queried_object, $wp_query->queried_object_id] = $saved;
