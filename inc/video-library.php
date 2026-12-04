@@ -72,19 +72,20 @@ function boblift_video_library(): array
         array_replace($clip('test-basket-6.3z', 'test', 'Basket test · 6.3 t knuckle boom crane', $any, 0), ['shows' => ['truck', 'knuckle-boom', 6.3]]),
         array_replace($clip('test-load-marine-6.3s', 'test', 'Load test on the test rig · 6.3 t telescopic marine crane', $any, 0), ['shows' => ['marine', 'telescopic-boom', 6.3]]),
         array_replace($clip('test-load-marine-2z', 'test', 'Function test · 2 t knuckle boom marine crane', $any, 0), ['shows' => ['marine', 'knuckle-boom', 2.0]]),
-        array_replace($clip('test-load-sq8za6', 'test', 'Load test · SQ8ZA6 knuckle boom truck crane', $any, 0), ['shows' => ['truck', 'knuckle-boom', 8.0]]),
+        array_replace($clip('test-load-sq8za6', 'test', 'Load test · SQ8ZA6 knuckle boom truck crane', $any, 0), ['shows' => ['truck', 'knuckle-boom', 8.0], 'model' => 'SQ8ZA6']),
         array_replace($clip('test-batch-3.2z', 'test', 'One order: twenty 3.2 t knuckle boom cranes ready to ship', $any, 0), ['shows' => ['truck', 'knuckle-boom', 3.2]]),
-        // Model films shot in 2026: they play beside the series video of the same type and capacity.
-        array_replace($clip('truck-knuckle-sq4za3', 'truck', 'SQ4ZA3 knuckle boom crane in operation', $any, 0), ['shows' => ['truck', 'knuckle-boom', 4.0]]),
-        array_replace($clip('truck-knuckle-sq3.2za4', 'truck', 'SQ3.2ZA4 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 3.2]]),
-        array_replace($clip('truck-knuckle-sq10za5', 'truck', 'SQ10ZA5 knuckle boom crane, presented in our factory', $both, 0), ['shows' => ['truck', 'knuckle-boom', 10.0]]),
-        array_replace($clip('truck-knuckle-sqz430', 'truck', 'SQZ430 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 20.0]]),
-        array_replace($clip('truck-telescopic-sq5sa4', 'truck', 'SQ5SA4 telescopic boom crane in operation', $any, 0), ['shows' => ['truck', 'telescopic-boom', 5.0]]),
-        array_replace($clip('grab-sq8za4', 'truck', 'SQ8ZA4 knuckle boom crane with grab', $any, 0), ['shows' => ['truck', 'knuckle-boom', 8.0]]),
-        array_replace($clip('grab-sq5za4', 'truck', 'SQ5ZA4 knuckle boom crane with grab', $any, 0), ['shows' => ['truck', 'knuckle-boom', 5.0]]),
-        array_replace($clip('truck-knuckle-sq5za4', 'truck', 'SQ5ZA4 knuckle boom crane with clamshell bucket, load test', $any, 0), ['shows' => ['truck', 'knuckle-boom', 5.0]]),
-        array_replace($clip('truck-knuckle-sq6.3za3', 'truck', 'SQ6.3ZA3 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 6.3]]),
-        array_replace($clip('truck-knuckle-sqz350', 'truck', 'SQZ350 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 16.0]]),
+        // Model films shot in 2026: they play beside the series video of the same type and capacity, but only on the page of
+        // the model they show ('model', compared with the product's _model), so an SQ10ZA5 film never plays on the SQ10ZA6.
+        array_replace($clip('truck-knuckle-sq4za3', 'truck', 'SQ4ZA3 knuckle boom crane in operation', $any, 0), ['shows' => ['truck', 'knuckle-boom', 4.0], 'model' => 'SQ4ZA3']),
+        array_replace($clip('truck-knuckle-sq3.2za4', 'truck', 'SQ3.2ZA4 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 3.2], 'model' => 'SQ3.2ZA4']),
+        array_replace($clip('truck-knuckle-sq10za5', 'truck', 'SQ10ZA5 knuckle boom crane, presented in our factory', $both, 0), ['shows' => ['truck', 'knuckle-boom', 10.0], 'model' => 'SQ10ZA5']),
+        array_replace($clip('truck-knuckle-sqz430', 'truck', 'SQZ430 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 20.0], 'model' => 'SQZ430']),
+        array_replace($clip('truck-telescopic-sq5sa4', 'truck', 'SQ5SA4 telescopic boom crane in operation', $any, 0), ['shows' => ['truck', 'telescopic-boom', 5.0], 'model' => 'SQ5SA4']),
+        array_replace($clip('grab-sq8za4', 'truck', 'SQ8ZA4 knuckle boom crane with grab', $any, 0), ['shows' => ['truck', 'knuckle-boom', 8.0], 'model' => 'SQ8ZA4']),
+        array_replace($clip('grab-sq5za4', 'truck', 'SQ5ZA4 knuckle boom crane with grab', $any, 0), ['shows' => ['truck', 'knuckle-boom', 5.0], 'model' => 'SQ5ZA4']),
+        array_replace($clip('truck-knuckle-sq5za4', 'truck', 'SQ5ZA4 knuckle boom crane with clamshell bucket, load test', $any, 0), ['shows' => ['truck', 'knuckle-boom', 5.0], 'model' => 'SQ5ZA4']),
+        array_replace($clip('truck-knuckle-sq6.3za3', 'truck', 'SQ6.3ZA3 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 6.3], 'model' => 'SQ6.3ZA3']),
+        array_replace($clip('truck-knuckle-sqz350', 'truck', 'SQZ350 knuckle boom crane walk-around', $any, 0), ['shows' => ['truck', 'knuckle-boom', 16.0], 'model' => 'SQZ350']),
         array_replace($clip('marine-knuckle-16-display', 'marine', '16 t knuckle boom marine crane on display', $any, 0), ['shows' => ['marine', 'knuckle-boom', 16.0]]),
         // Models without a product page: Video Center only.
         $clip('truck-knuckle-blz90k5', 'truck', 'BLZ90K5 knuckle boom crane, presented in our factory', $both, 0),
@@ -240,7 +241,8 @@ function boblift_product_series_video(int $product_id): ?array
     return null;
 }
 
-// Every film for a product page: its series video, then the factory tests filmed on the same crane type.
+// Every film for a product page: its series video, then the factory tests filmed on the same crane type (a film of one
+// named model only on that model's page).
 // When there is any, the general "how we test" film closes the list.
 function boblift_product_videos(int $product_id): array
 {
@@ -252,8 +254,13 @@ function boblift_product_videos(int $product_id): array
     if ($series = boblift_product_series_video($product_id)) {
         $videos[] = $series;
     }
+    $english_id = function_exists('boblift_product_english_id') ? boblift_product_english_id($product_id) : $product_id;
+    $model = strtoupper(trim((string) get_post_meta($english_id, '_model', true)));
     foreach (boblift_video_library() as $video) {
         $shows = $video['shows'] ?? null;
+        if (isset($video['model']) && strtoupper((string) $video['model']) !== $model) {
+            continue;
+        }
         if (is_array($shows) && $shows[0] === $match['use'] && $shows[1] === $match['boom'] && abs((float) $shows[2] - $match['capacity']) < 0.05 && ($resolved = boblift_video_resolve($video))) {
             $videos[] = $resolved;
         }
