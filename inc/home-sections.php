@@ -98,6 +98,84 @@ function boblift_render_home_factory(): void
     <?php
 }
 
+/**
+ * Up to $limit customer visit photos for the home page, one per country, newest visits first: the same photos and order
+ * as the Global Customer Visits wall (REST uploads, then the About settings). Only wide photos (3:2 or wider) are used,
+ * so the tiles never crop a portrait or a square group photo. Also returns the wall's address and label in this language.
+ */
+function boblift_home_visit_photos(int $limit = 4): array
+{
+    // The band is cached and shown to everyone, so a wall that is not public (unpublished or password protected, in
+    // English or in this language) shows nothing here.
+    $is_public = static fn($page): bool => $page instanceof WP_Post && $page->post_status === 'publish' && $page->post_password === '';
+    $page = boblift_find_page_by_slug('global-customer-visits');
+    if (!$is_public($page)) {
+        return [];
+    }
+    $page = function_exists('boblift_post_for_current_language') ? boblift_post_for_current_language($page) : $page;
+    if (!$is_public($page)) {
+        return [];
+    }
+    $about = boblift_about_page_options();
+    $visits = is_array($about['customer_visits'] ?? null) ? $about['customer_visits'] : [];
+    $items = array_merge(boblift_rest_visit_items((int) $page->ID), (array) ($visits['items'] ?? []));
+    $photos = [];
+    foreach ($items as $item) {
+        if (count($photos) >= $limit) {
+            break;
+        }
+        $country = is_array($item) ? boblift_localized_static_text(trim((string) ($item['country'] ?? ''))) : '';
+        $image = $item['image'] ?? '';
+        if ($country === '' || isset($photos[$country]) || (is_array($image) ? !((int) ($image['id'] ?? 0) > 0 || trim((string) ($image['path'] ?? '')) !== '') : trim((string) $image) === '')) {
+            continue;
+        }
+        $size = boblift_image_dimensions($image, boblift_image_setting_url($image));
+        if (!$size || $size[0] < 1.5 * $size[1]) {
+            continue;
+        }
+        $photos[$country] = ['country' => $country, 'image' => $image, 'alt' => boblift_localized_static_text(trim((string) ($item['title'] ?? ''))) ?: $country];
+    }
+    // The band is labelled like the wall's own hero.
+    $label = boblift_localized_static_text(trim((string) ($visits['label'] ?? '')) ?: 'Global Customer Visits');
+    return ['url' => (string) get_permalink($page), 'label' => $label, 'photos' => array_values($photos)];
+}
+
+// Customers at the factory, after the About chapter: four photos from the visits wall and a link to all of them.
+function boblift_render_home_visits(): void
+{
+    $visits = boblift_home_visit_photos();
+    if (count($visits['photos'] ?? []) < 2) {
+        return;
+    }
+    $t = static fn(string $text): string => boblift_localized_static_text($text);
+    $cta = $t('See photos of customers visiting our factory');
+    ?>
+    <section id="customer-visits" class="bg-white pb-10 md:pb-16" aria-labelledby="home-visits-title">
+        <div class="page-shell">
+            <div class="mb-6 flex flex-col gap-4 md:mb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+                <div class="min-w-0">
+                    <p class="section-label mb-3"><?php echo esc_html($visits['label']); ?></p>
+                    <h2 id="home-visits-title" class="max-w-[28ch] text-[clamp(1.75rem,2.8vw,3rem)] font-black leading-[1.05] tracking-[-0.015em] text-ink [text-wrap:balance] [word-break:auto-phrase]"><?php echo esc_html($t('Buyers who came to Xuzhou to see how their cranes are built.')); ?></h2>
+                    <p class="mt-4 max-w-[62ch] text-[15px] leading-7 text-slate-600 md:text-base"><?php echo esc_html($t('Visitors walk the production line, look at the model they need, and check parts and packing.')); ?></p>
+                </div>
+                <a class="inline-flex w-fit max-w-full shrink-0 items-center justify-center gap-1.5 rounded-sm border border-line bg-white min-h-11 px-5 py-2.5 text-start text-xs font-black leading-snug text-ink transition hover:border-blue-300 hover:text-blue-700 md:px-6 md:py-3 md:text-sm lg:max-w-[22rem]" href="<?php echo esc_url($visits['url']); ?>"><?php echo esc_html($cta); ?> <?php echo boblift_icon('arrow-right', 'h-4 w-4 shrink-0 rtl:-scale-x-100'); ?></a>
+            </div>
+            <?php // Phones swipe through the photos; wider screens show them in one row. Each opens the visits wall. ?>
+            <div class="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:snap-none md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+                <?php foreach ($visits['photos'] as $photo) : ?>
+                    <a class="group relative block w-[78%] shrink-0 snap-start overflow-hidden rounded border border-line bg-mist shadow-card transition duration-300 hover:-translate-y-1 hover:border-blue-300 sm:w-[46%] md:w-auto" href="<?php echo esc_url($visits['url']); ?>" aria-label="<?php echo esc_attr($photo['country'] . ' · ' . $cta); ?>">
+                        <span class="relative block aspect-[3/2] overflow-hidden">
+                            <?php echo boblift_img_from_setting($photo['image'], 'images/factory-workshop.jpg', $photo['alt'], 'absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]', ['sizes' => '(min-width: 1280px) 300px, (min-width: 768px) 24vw, (min-width: 640px) 46vw, 78vw']); ?>
+                        </span>
+                        <span class="absolute bottom-3 start-3 inline-flex h-7 items-center rounded-sm bg-white/95 px-2.5 text-xs font-black text-navy shadow-card"><?php echo esc_html($photo['country']); ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+    <?php
+}
+
 // Buyers' questions with confirmed answers only (warranty and minimum order apply to cranes), plus FAQPage data.
 function boblift_render_home_faq(): void
 {

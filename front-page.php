@@ -233,6 +233,9 @@ $active_gallery_is_youtube = $active_gallery_type === 'youtube' && $active_galle
 <?php boblift_render_home_factory(); ?>
 </section>
 
+<?php // Customers who came to the factory, under the About chapter, linking to the visits wall (cached per language). ?>
+<?php boblift_fragment('home_visits', 'boblift_render_home_visits'); ?>
+
 <?php boblift_render_home_cases(); ?>
 
 <?php boblift_fragment('home_feedback', 'boblift_render_home_feedback'); ?>
