@@ -1296,6 +1296,14 @@ function boblift_series_quick_view_configs(array $product): array
     if (!$series || $series['home_id'] !== $id || count($series['members']) < 2) {
         return [];
     }
+    // Building the rows loads every configuration (about 12 ms each), and a category page shows a card per series, so the
+    // result is kept with the products cache, which any product change retires.
+    return boblift_cached_data('series-quick-view', [$id], static fn(): array => boblift_series_quick_view_configs_build($series));
+}
+
+/** The configurations of a series as its card's quick view lists them; see boblift_series_quick_view_configs(). */
+function boblift_series_quick_view_configs_build(array $series): array
+{
     $members = $series['members'];
     usort($members, static fn(array $a, array $b): int => (int) $b['is_home'] <=> (int) $a['is_home']);
     // Translated rows are matched through their English label: the same field is not always worded the same way in a language.
