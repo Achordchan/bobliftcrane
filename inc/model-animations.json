@@ -1,5 +1,5 @@
 {
-  "_note": "Model animation films (schematic unfolding, reach and load per extension, max boom angle) rendered from each model's load chart by render_v4.py at 2560x1440 with the load table beside the crane (knuckle and telescopic, truck and marine; BOB-LIFT lettered on the boom). Keys are the English product's _model meta. replaces = files of an earlier render that the page drops from the body.",
+  "_note": "Model animation films (schematic unfolding, reach and load per extension, max boom angle) rendered from each model's load chart by render_v4.py (forklift fly jib cranes CC85-CC200: render_fj.py, from the official load tables, with no angle as those print none) at 2560x1440 with the load table beside the crane (knuckle and telescopic, truck and marine; BOB-LIFT lettered on the boom). Keys are the English product's _model meta. replaces = files of an earlier render that the page drops from the body.",
   "labels": {
     "en": "{model}: crane boom deployment and reach (illustration)",
     "zh": "{model} 吊臂展开与作业半径示意动画",
@@ -29,6 +29,30 @@
     "BLZ90K5TJ": {
       "src": "https://videos.files.wordpress.com/IxPghz2p/bob-lift-blz90k5tj-knuckle-boom-marine-crane-unfold-illustration-hd.mp4",
       "poster": "https://bobliftcrane.com/wp-content/uploads/2026/11/bob-lift-blz90k5tj-knuckle-boom-marine-crane-unfold-illustration-hd-poster.jpg"
+    },
+    "CC105": {
+      "src": "https://videos.files.wordpress.com/5y2F9PGn/bob-lift-cc105-forklift-fly-jib-crane-boom-illustration-hd.mp4",
+      "poster": "https://bobliftcrane.com/wp-content/uploads/2026/12/bob-lift-cc105-forklift-fly-jib-crane-boom-illustration-hd-poster.jpg"
+    },
+    "CC125": {
+      "src": "https://videos.files.wordpress.com/TbHzg6Qy/bob-lift-cc125-forklift-fly-jib-crane-boom-illustration-hd.mp4",
+      "poster": "https://bobliftcrane.com/wp-content/uploads/2026/12/bob-lift-cc125-forklift-fly-jib-crane-boom-illustration-hd-poster.jpg"
+    },
+    "CC145": {
+      "src": "https://videos.files.wordpress.com/RhwDGYzK/bob-lift-cc145-forklift-fly-jib-crane-boom-illustration-hd-1.mp4",
+      "poster": "https://bobliftcrane.com/wp-content/uploads/2026/12/bob-lift-cc145-forklift-fly-jib-crane-boom-illustration-hd-poster.jpg"
+    },
+    "CC165": {
+      "src": "https://videos.files.wordpress.com/1ZG1jFNx/bob-lift-cc165-forklift-fly-jib-crane-boom-illustration-hd.mp4",
+      "poster": "https://bobliftcrane.com/wp-content/uploads/2026/12/bob-lift-cc165-forklift-fly-jib-crane-boom-illustration-hd-poster.jpg"
+    },
+    "CC200": {
+      "src": "https://videos.files.wordpress.com/TIFsULe6/bob-lift-cc200-forklift-fly-jib-crane-boom-illustration-hd.mp4",
+      "poster": "https://bobliftcrane.com/wp-content/uploads/2026/12/bob-lift-cc200-forklift-fly-jib-crane-boom-illustration-hd-poster.jpg"
+    },
+    "CC85": {
+      "src": "https://videos.files.wordpress.com/CE6fJvDA/bob-lift-cc85-forklift-fly-jib-crane-boom-illustration-hd.mp4",
+      "poster": "https://bobliftcrane.com/wp-content/uploads/2026/12/bob-lift-cc85-forklift-fly-jib-crane-boom-illustration-hd-poster.jpg"
     },
     "SQ08ZA3": {
       "src": "https://videos.files.wordpress.com/r60HSlU5/bob-lift-sq08za3-knuckle-boom-crane-unfold-illustration-hd.mp4",
