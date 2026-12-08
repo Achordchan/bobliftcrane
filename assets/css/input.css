@@ -1993,10 +1993,16 @@ img { max-width: 100%; }
 .boblift-news-toc-list li { counter-increment: toc; }
 .boblift-news-toc-list a { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .25rem; border-radius: var(--boblift-r-sm, 6px); padding: .4rem .25rem; color: #475569; font-size: .875rem; font-weight: 600; line-height: 1.4; transition: color .15s, background-color .15s; }
 .boblift-news-toc-list a::before { content: counter(toc, decimal-leading-zero); color: #94a3b8; font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.6; }
-.boblift-news-toc-list a:hover, .boblift-news-toc-list a[aria-current="true"] { background: #f1f5f9; color: var(--ink); }
-.boblift-news-toc-list a[aria-current="true"]::before { color: #1d4ed8; }
+/* The section being read is marked in the side card only; the phone fold-out lists the sections plain, as it always has. */
+.boblift-news-toc-list a:hover, .boblift-news-toc .boblift-news-toc-list a[aria-current="true"] { background: #f1f5f9; color: var(--ink); }
+.boblift-news-toc .boblift-news-toc-list a[aria-current="true"]::before { color: #1d4ed8; }
 .boblift-news-toc-mobile[open] .boblift-news-toc-chevron { transform: rotate(180deg); }
 .boblift-news-toc-mobile summary::-webkit-details-marker { display: none; }
+/* The contents list exists once and sits in whichever of the side card and the phone fold-out holds it (theme.js moves it);
+   the empty one stays hidden, so without the script a phone shows the list in the side column instead of an empty fold-out. */
+/* Separate rules: a browser without :has() drops the whole rule it appears in, and theme.js's [hidden] must still win there. */
+.boblift-news-toc[hidden], .boblift-news-toc-mobile[hidden] { display: none; }
+.boblift-news-toc:not(:has(ol)), .boblift-news-toc-mobile:not(:has(ol)) { display: none; }
 
 .boblift-product-cinema {
   color-scheme: light;
