@@ -6019,13 +6019,32 @@
   else init();
 })();
 
-// News article contents: mark the section being read.
+// News article contents: the list is written once, in the side card; below the lg breakpoint it moves into the fold-out
+// above the text (and back when the window widens), and the empty holder is hidden. Mark the section being read.
 (() => {
-  const watch = (toc) => {
-    const links = [...toc.querySelectorAll('a[href^="#"]')];
+  const SIDE_LIST = ['relative', 'mt-3', 'min-h-0', 'overflow-y-auto', 'overscroll-contain'];
+  const FOLD_LIST = ['border-t', 'border-line', 'px-4', 'py-3'];
+  const place = () => {
+    const side = document.querySelector('[data-news-toc]');
+    const fold = document.querySelector('[data-news-toc-fold]');
+    const list = document.querySelector('[data-news-toc-list]');
+    if (!side || !fold || !list) return;
+    const narrow = window.matchMedia('(max-width: 1023.98px)');
+    const update = () => {
+      const holder = narrow.matches ? fold : side;
+      if (list.parentElement !== holder) holder.append(list);
+      list.classList.remove(...(narrow.matches ? SIDE_LIST : FOLD_LIST));
+      list.classList.add(...(narrow.matches ? FOLD_LIST : SIDE_LIST));
+      side.hidden = holder !== side;
+      fold.hidden = holder !== fold;
+    };
+    narrow.addEventListener?.('change', update);
+    update();
+  };
+  const watch = (list) => {
+    const links = [...list.querySelectorAll('a[href^="#"]')];
     const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1)))).filter(Boolean);
     if (!headings.length) return;
-    const list = toc.querySelector('[data-news-toc-list]');
     const mark = (id) => {
       links.forEach((link) => link.setAttribute('aria-current', decodeURIComponent(link.hash.slice(1)) === id ? 'true' : 'false'));
       // A list that scrolls inside its card keeps the current entry in view (the list only, never the page).
@@ -6052,8 +6071,9 @@
     return observer;
   };
   const init = () => {
+    place();
     if (!('IntersectionObserver' in window)) return;
-    const lists = [...document.querySelectorAll('[data-news-toc]')];
+    const lists = [...document.querySelectorAll('[data-news-toc-list]')];
     if (!lists.length) return;
     let observers = lists.map(watch);
     let height = window.innerHeight;

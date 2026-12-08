@@ -128,16 +128,13 @@ $related_query = $related_count > 0 ? new WP_Query($related_query_args) : null;
             </header>
 
                 <?php if ($show_toc) : ?>
-                    <details class="boblift-news-toc-mobile mt-6 rounded border border-line bg-mist lg:hidden">
+                    <?php // The contents list is written once, in the side column; below the lg breakpoint theme.js moves that same list
+                    // into this fold-out, so the page never carries two copies of it (a reader of the page's text would see it twice). ?>
+                    <details class="boblift-news-toc-mobile mt-6 rounded border border-line bg-mist lg:hidden" data-news-toc-fold>
                         <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-black text-ink">
                             <span class="inline-flex items-center gap-2"><?php echo boblift_icon('list', 'h-4 w-4 text-slate-500'); ?><?php echo esc_html((string) ($article_ui['tocTitle'] ?? 'In this article')); ?></span>
                             <?php echo boblift_icon('chevron-down', 'boblift-news-toc-chevron h-4 w-4 text-slate-500 transition'); ?>
                         </summary>
-                        <ol class="boblift-news-toc-list border-t border-line px-4 py-3">
-                            <?php foreach ($toc as $item) : ?>
-                                <li><a href="#<?php echo esc_attr(rawurlencode((string) $item['id'])); ?>"><?php echo esc_html($item['text']); ?></a></li>
-                            <?php endforeach; ?>
-                        </ol>
                     </details>
                 <?php endif; ?>
 
@@ -196,7 +193,7 @@ $related_query = $related_count > 0 ? new WP_Query($related_query_args) : null;
                     <?php // The contents and the quote card travel together below the navigation; when both do not fit the window, the contents list scrolls inside its card and the quote card stays whole; in a window too short even for that, the whole group scrolls. The bottom 5.5rem stays clear for the back-to-top button. ?>
                     <div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[calc(var(--boblift-header-h)+1.5rem)] lg:max-h-[calc(100dvh-var(--boblift-header-h)-7rem)] lg:overflow-y-auto lg:overscroll-contain">
                         <?php if ($show_toc) : ?>
-                            <nav class="boblift-news-toc hidden min-h-[8rem] rounded border border-line bg-white p-5 lg:flex lg:flex-col" aria-label="<?php echo esc_attr((string) ($article_ui['tocTitle'] ?? 'In this article')); ?>" data-news-toc>
+                            <nav class="boblift-news-toc flex min-h-[8rem] flex-col rounded border border-line bg-white p-5" aria-label="<?php echo esc_attr((string) ($article_ui['tocTitle'] ?? 'In this article')); ?>" data-news-toc>
                                 <h2 class="shrink-0 text-xs font-black uppercase tracking-[0.14em] text-slate-500"><?php echo esc_html((string) ($article_ui['tocTitle'] ?? 'In this article')); ?></h2>
                                 <ol class="boblift-news-toc-list relative mt-3 min-h-0 overflow-y-auto overscroll-contain" data-news-toc-list>
                                     <?php foreach ($toc as $item) : ?>
