@@ -6038,7 +6038,8 @@
       side.hidden = holder !== side;
       fold.hidden = holder !== fold;
     };
-    narrow.addEventListener?.('change', update);
+    if (narrow.addEventListener) narrow.addEventListener('change', update);
+    else narrow.addListener?.(update); // Safari 13 and older
     update();
   };
   const watch = (list) => {
