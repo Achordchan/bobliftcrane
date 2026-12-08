@@ -2000,7 +2000,9 @@ img { max-width: 100%; }
 .boblift-news-toc-mobile summary::-webkit-details-marker { display: none; }
 /* The contents list exists once and sits in whichever of the side card and the phone fold-out holds it (theme.js moves it);
    the empty one stays hidden, so without the script a phone shows the list in the side column instead of an empty fold-out. */
-.boblift-news-toc:not(:has(ol)), .boblift-news-toc-mobile:not(:has(ol)), .boblift-news-toc[hidden], .boblift-news-toc-mobile[hidden] { display: none; }
+/* Separate rules: a browser without :has() drops the whole rule it appears in, and theme.js's [hidden] must still win there. */
+.boblift-news-toc[hidden], .boblift-news-toc-mobile[hidden] { display: none; }
+.boblift-news-toc:not(:has(ol)), .boblift-news-toc-mobile:not(:has(ol)) { display: none; }
 
 .boblift-product-cinema {
   color-scheme: light;
