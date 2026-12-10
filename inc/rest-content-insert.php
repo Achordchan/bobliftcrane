@@ -28,7 +28,11 @@ if (!defined('ABSPATH')) {
  * <img> in the content; its src becomes "src" (a file in this site's media library) and, when "alt" is sent, its alt
  * becomes that plain text. Other attributes stay as they are. When no <img> has the old src and one has the new src, the
  * item is already done and is skipped. The old srcset and sizes are removed. Like "replace", an "image" item goes on its
- * own, one per request.
+ * own, one per request. A chart that has a phone layout sits in <picture> with one <source>; swapping its <img> needs the
+ * new phone file too, so the two never show different editions: {"image": "/…/a-en.png", "src": "/…/a-v2-en.png",
+ * "alt": "…", "source": "/…/a-mobile-v2-en.png", "width": 600, "height": 1180} also points that <source> (its srcset,
+ * and its data-article-photo-full when that named the old phone file) at "source", an image in this site's media
+ * library, with "width" and "height" its size in CSS pixels. Without "source" an <img> inside <picture> is refused.
  *
  * An item can also point a link at a newer file, such as a revised drawing PDF: {"link": "/wp-content/uploads/2026/10/
  * a.pdf", "href": "/wp-content/uploads/2026/11/a-v2.pdf"}. "link" is the current href of exactly one <a> in the content;
@@ -84,7 +88,7 @@ function boblift_register_rest_content_insert_field(): void
             return true;
         },
         'schema' => [
-            'description' => 'Write only: {"after": snippet, "html": html} adds html after the element holding the snippet; {"replace": text, "with": text} corrects a plain-text phrase (alone, or in a list of "replace" items that do not interfere); {"image": old src, "src": new src, "alt": text} swaps an image for another media library file; {"link": old href, "href": new href} points one link at another URL; {"video": old src, "src": new src, "poster": url} points one <video> at another file; {"picture": img src, "srcset": phone file, "width": w, "height": h} wraps one <img> in <picture> with a phone layout. One item or a list.',
+            'description' => 'Write only: {"after": snippet, "html": html} adds html after the element holding the snippet; {"replace": text, "with": text} corrects a plain-text phrase (alone, or in a list of "replace" items that do not interfere); {"image": old src, "src": new src, "alt": text} swaps an image for another media library file (inside <picture> also send "source", "width" and "height" for the phone file); {"link": old href, "href": new href} points one link at another URL; {"video": old src, "src": new src, "poster": url} points one <video> at another file; {"picture": img src, "srcset": phone file, "width": w, "height": h} wraps one <img> in <picture> with a phone layout. One item or a list.',
             'type' => ['object', 'array'],
             'context' => ['edit'],
         ],
@@ -260,7 +264,8 @@ function boblift_content_insert_apply(string $content, $value): string|WP_Error
         }
         if (is_array($insert) && array_key_exists('image', $insert)) {
             $alt = array_key_exists('alt', $insert) ? (string) $insert['alt'] : null;
-            $content = boblift_content_insert_image($content, (string) ($insert['image'] ?? ''), (string) ($insert['src'] ?? ''), $alt);
+            $source = array_key_exists('source', $insert) ? ['src' => (string) $insert['source'], 'width' => $insert['width'] ?? null, 'height' => $insert['height'] ?? null] : null;
+            $content = boblift_content_insert_image($content, (string) ($insert['image'] ?? ''), (string) ($insert['src'] ?? ''), $alt, $source);
             if (is_wp_error($content)) {
                 return $content;
             }
@@ -406,13 +411,15 @@ function boblift_content_insert_link(string $content, string $old, string $new):
  * one is given. The old srcset and sizes are dropped, since they list files of the old image. The image's attachment
  * identity follows the file: a wp-image-<id> class is set to the new attachment's ID (other classes kept), and so is
  * the "id" of the image block that encloses this <img>, if any; other blocks are never touched. An <img> inside
- * <picture> or inside another kind of block is refused (see boblift_content_insert_image_block_id). $new must be an
+ * <picture> is swapped only with $source (['src', 'width', 'height']), which points the picture's one <source> at the new
+ * phone file in the same edit (boblift_content_insert_image_source); an <img> inside another kind of block is refused
+ * (see boblift_content_insert_image_block_id). $new must be an
  * image attachment, not a PDF or video. Done already (content returned unchanged) when no <img> has $old and one has $new.
  * Elements and attributes are found with WordPress's HTML tag processor, so a src inside another attribute's value or
  * inside a comment is never taken for an image. A root-relative $new resolves against the site's scheme and host, not its home path, so it also
  * works when WordPress lives in a subdirectory.
  */
-function boblift_content_insert_image(string $content, string $old, string $new, ?string $alt): string|WP_Error
+function boblift_content_insert_image(string $content, string $old, string $new, ?string $alt, ?array $source = null): string|WP_Error
 {
     $bad_url = static fn(string $url): bool => $url === '' || preg_match('~[\s<>"\'\x00]~', $url) === 1;
     if ($bad_url($old) || $bad_url($new) || $old === $new) {
@@ -438,6 +445,29 @@ function boblift_content_insert_image(string $content, string $old, string $new,
     if ($new_id <= 0 || !wp_attachment_is_image($new_id)) {
         return new WP_Error('boblift_insert_image', sprintf('"%s" is not an image in this site\'s media library.', $new), ['status' => 400]);
     }
+    $source_new = '';
+    $source_width = 0;
+    $source_height = 0;
+    if ($source !== null) {
+        $source_new = (string) ($source['src'] ?? '');
+        $source_width = is_numeric($source['width'] ?? null) ? (int) $source['width'] : 0;
+        $source_height = is_numeric($source['height'] ?? null) ? (int) $source['height'] : 0;
+        if ($bad_url($source_new) || preg_match('~^(/(?!/)|https?://)~i', $source_new) !== 1 || $source_width <= 0 || $source_height <= 0 || $source_width > 4000 || $source_height > 8000) {
+            return new WP_Error('boblift_insert_image', 'An "image" item\'s "source" is a root-relative or absolute http(s) URL, sent with "width" and "height", its size in CSS pixels.', ['status' => 400]);
+        }
+        $source_absolute = $source_new;
+        if (str_starts_with($source_new, '/')) {
+            $home = wp_parse_url(home_url());
+            if (!is_array($home) || empty($home['host'])) {
+                return new WP_Error('boblift_insert_image', 'The site address could not be read to resolve the new source.', ['status' => 500]);
+            }
+            $source_absolute = ($home['scheme'] ?? 'https') . '://' . $home['host'] . (isset($home['port']) ? ':' . $home['port'] : '') . $source_new;
+        }
+        $source_id = (int) attachment_url_to_postid($source_absolute);
+        if ($source_id <= 0 || !wp_attachment_is_image($source_id)) {
+            return new WP_Error('boblift_insert_image', sprintf('"%s" is not an image in this site\'s media library.', $source_new), ['status' => 400]);
+        }
+    }
     $found = 0;
     $done = false;
     $scan = new WP_HTML_Tag_Processor($content);
@@ -459,17 +489,49 @@ function boblift_content_insert_image(string $content, string $old, string $new,
     $marker = 'data-boblift-swap-' . bin2hex(random_bytes(6));
     $edit = new WP_HTML_Tag_Processor($content);
     $picture_depth = 0;
+    // The <source> tags of the innermost open <picture>, counted on parsed tags (never on raw text, so a "<picture"
+    // inside a comment or an attribute value is not mistaken for one); the last one is kept as a bookmark.
+    $picture_sources = 0;
     while ($edit->next_tag(['tag_closers' => 'visit'])) {
         $tag = $edit->get_tag();
         if ($tag === 'PICTURE') {
             $picture_depth = max(0, $picture_depth + ($edit->is_tag_closer() ? -1 : 1));
+            $picture_sources = 0;
+            continue;
+        }
+        if ($tag === 'SOURCE' && $picture_depth > 0 && !$edit->is_tag_closer()) {
+            $picture_sources++;
+            $edit->set_bookmark('boblift-source');
             continue;
         }
         if ($tag !== 'IMG' || $edit->is_tag_closer() || $edit->get_attribute('src') !== $old) {
             continue;
         }
-        if ($picture_depth > 0) {
-            return new WP_Error('boblift_insert_image', 'This image is inside <picture>; its <source> files cannot be swapped safely.', ['status' => 400]);
+        if ($picture_depth > 0 && $source === null) {
+            return new WP_Error('boblift_insert_image', 'This image is inside <picture>; send the new phone file as "source" with its "width" and "height" so both are swapped together.', ['status' => 400]);
+        }
+        if ($picture_depth === 0 && $source !== null) {
+            return new WP_Error('boblift_insert_image', 'This image is not inside <picture>; send it without "source".', ['status' => 400]);
+        }
+        if ($source !== null) {
+            if ($picture_sources !== 1) {
+                return new WP_Error('boblift_insert_image', sprintf('This image is in a <picture> with %d <source> tags; only one can be swapped safely.', $picture_sources), ['status' => 400]);
+            }
+            // Swap the phone file in the same pass, so every later offset is read from the final HTML. Its old "type"
+            // (for example image/avif) would no longer describe the new file, so it goes, as with a picture item.
+            $edit->set_bookmark('boblift-img');
+            $edit->seek('boblift-source');
+            $old_srcset = (string) $edit->get_attribute('srcset');
+            $edit->set_attribute('srcset', $source_new);
+            $edit->set_attribute('width', (string) $source_width);
+            $edit->set_attribute('height', (string) $source_height);
+            $edit->remove_attribute('type');
+            if ($edit->get_attribute('data-article-photo-full') === $old_srcset) {
+                $edit->set_attribute('data-article-photo-full', $source_new);
+            }
+            $edit->seek('boblift-img');
+            $edit->release_bookmark('boblift-source');
+            $edit->release_bookmark('boblift-img');
         }
         $edit->set_attribute('src', $new);
         $edit->remove_attribute('srcset');
