@@ -489,10 +489,19 @@ function boblift_content_insert_image(string $content, string $old, string $new,
     $marker = 'data-boblift-swap-' . bin2hex(random_bytes(6));
     $edit = new WP_HTML_Tag_Processor($content);
     $picture_depth = 0;
+    // The <source> tags of the innermost open <picture>, counted on parsed tags (never on raw text, so a "<picture"
+    // inside a comment or an attribute value is not mistaken for one); the last one is kept as a bookmark.
+    $picture_sources = 0;
     while ($edit->next_tag(['tag_closers' => 'visit'])) {
         $tag = $edit->get_tag();
         if ($tag === 'PICTURE') {
             $picture_depth = max(0, $picture_depth + ($edit->is_tag_closer() ? -1 : 1));
+            $picture_sources = 0;
+            continue;
+        }
+        if ($tag === 'SOURCE' && $picture_depth > 0 && !$edit->is_tag_closer()) {
+            $picture_sources++;
+            $edit->set_bookmark('boblift-source');
             continue;
         }
         if ($tag !== 'IMG' || $edit->is_tag_closer() || $edit->get_attribute('src') !== $old) {
@@ -503,6 +512,26 @@ function boblift_content_insert_image(string $content, string $old, string $new,
         }
         if ($picture_depth === 0 && $source !== null) {
             return new WP_Error('boblift_insert_image', 'This image is not inside <picture>; send it without "source".', ['status' => 400]);
+        }
+        if ($source !== null) {
+            if ($picture_sources !== 1) {
+                return new WP_Error('boblift_insert_image', sprintf('This image is in a <picture> with %d <source> tags; only one can be swapped safely.', $picture_sources), ['status' => 400]);
+            }
+            // Swap the phone file in the same pass, so every later offset is read from the final HTML. Its old "type"
+            // (for example image/avif) would no longer describe the new file, so it goes, as with a picture item.
+            $edit->set_bookmark('boblift-img');
+            $edit->seek('boblift-source');
+            $old_srcset = (string) $edit->get_attribute('srcset');
+            $edit->set_attribute('srcset', $source_new);
+            $edit->set_attribute('width', (string) $source_width);
+            $edit->set_attribute('height', (string) $source_height);
+            $edit->remove_attribute('type');
+            if ($edit->get_attribute('data-article-photo-full') === $old_srcset) {
+                $edit->set_attribute('data-article-photo-full', $source_new);
+            }
+            $edit->seek('boblift-img');
+            $edit->release_bookmark('boblift-source');
+            $edit->release_bookmark('boblift-img');
         }
         $edit->set_attribute('src', $new);
         $edit->remove_attribute('srcset');
@@ -529,47 +558,7 @@ function boblift_content_insert_image(string $content, string $old, string $new,
         return new WP_Error('boblift_insert_image', 'The image could not be located after the swap.', ['status' => 500]);
     }
     $content = substr_replace($content, '', $at, strlen($marker) + 1);
-    if ($source !== null) {
-        $content = boblift_content_insert_image_source($content, $at, $source_new, $source_width, $source_height);
-        if (is_wp_error($content)) {
-            return $content;
-        }
-    }
     return boblift_content_insert_image_block_id($content, $at, $new_id);
-}
-
-/**
- * Points the one <source> of the <picture> that holds the <img> at byte offset $at at $new (srcset, width, height, and
- * data-article-photo-full when that named the old srcset). The picture is the last "<picture" opened before $at and its
- * "</picture>" after it; a picture with no <source> or with more than one is refused, like a picture item does.
- */
-function boblift_content_insert_image_source(string $content, int $at, string $new, int $width, int $height): string|WP_Error
-{
-    $start = strripos(substr($content, 0, $at), '<picture');
-    $end = stripos($content, '</picture>', $at);
-    if ($start === false || $end === false) {
-        return new WP_Error('boblift_insert_image', 'The <picture> around this image could not be located.', ['status' => 500]);
-    }
-    $fragment = substr($content, $start, $end - $start);
-    $count = 0;
-    $scan = new WP_HTML_Tag_Processor($fragment);
-    while ($scan->next_tag('source')) {
-        $count++;
-    }
-    if ($count !== 1) {
-        return new WP_Error('boblift_insert_image', sprintf('This image is in a <picture> with %d <source> tags; only one can be swapped safely.', $count), ['status' => 400]);
-    }
-    $edit = new WP_HTML_Tag_Processor($fragment);
-    $edit->next_tag('source');
-    $old = (string) $edit->get_attribute('srcset');
-    $edit->set_attribute('srcset', $new);
-    $edit->set_attribute('width', (string) $width);
-    $edit->set_attribute('height', (string) $height);
-    $full = $edit->get_attribute('data-article-photo-full');
-    if (is_string($full) && $full === $old) {
-        $edit->set_attribute('data-article-photo-full', $new);
-    }
-    return substr_replace($content, $edit->get_updated_html(), $start, $end - $start);
 }
 
 /**
