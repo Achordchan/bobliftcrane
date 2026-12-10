@@ -87,7 +87,7 @@ $empty_text = (string) ($ui['emptyText'] ?? 'Choose another category to browse m
         <?php $pager_ui = boblift_site_ui('productArchive'); ?>
         <nav class="mt-10 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2<?php echo $initial_visible_count < count($grid_articles) ? '' : ' hidden'; ?>" aria-label="<?php echo esc_attr((string) ($ui['paginationLabel'] ?? 'News pagination')); ?>" data-news-pagination data-previous-label="<?php echo esc_attr((string) ($pager_ui['previousLabel'] ?? 'Previous')); ?>" data-next-label="<?php echo esc_attr((string) ($pager_ui['nextLabel'] ?? 'Next')); ?>"></nav>
         <div class="hidden rounded border border-dashed border-blue-200 bg-blue-50/45 p-8 text-center" data-news-empty>
-            <h2 class="text-2xl font-black tracking-[-0.015em] text-ink"><?php echo esc_html($empty_title); ?></h2>
+            <p class="text-2xl font-black tracking-[-0.015em] text-ink"><?php echo esc_html($empty_title); ?></p>
             <p class="mx-auto mt-3 max-w-[560px] text-sm font-normal leading-7 text-slate-600"><?php echo esc_html($empty_text); ?></p>
         </div>
     <?php endif; ?>
