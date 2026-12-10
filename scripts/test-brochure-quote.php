@@ -20,7 +20,7 @@ function boblift_asset($path) { return 'https://bobliftcrane.com/wp-content/them
 function size_format($bytes, $d = 0) { return round($bytes / 1048576, $d) . ' MB'; }
 // Language editions: the page language comes from $test_language; slugs in $missing_pdfs are not in the media library.
 $test_language = '';
-$missing_pdfs = ['bob-lift-forklift-fly-jib-cranes-2026-12-04-ja'];
+$missing_pdfs = ['bob-lift-forklift-fly-jib-cranes-2026-12-10-ja'];
 function boblift_current_language_slug() { return $GLOBALS['test_language']; }
 function get_posts($args) { return in_array($args['name'] ?? '', $GLOBALS['missing_pdfs'], true) ? [] : [1]; }
 function wp_get_attachment_url($id) { return 'https://bobliftcrane.com/wp-content/uploads/2026/11/file.pdf'; }
@@ -67,16 +67,16 @@ $check('single brochure block keeps one quote button', count($buttons($single)) 
 $check('PDF stays a direct download', substr_count($archive, ' download="') === 10);
 $test_language = 'es';
 $es = boblift_brochure_items(['forklift', 'truck']);
-$check('es page: forklift card gets the Spanish edition', ($es['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-04-es.pdf' && str_ends_with($es['forklift']['cover'] ?? '', 'cover-es.webp') && ($es['forklift']['language'] ?? '') === 'Español');
+$check('es page: forklift card gets the Spanish edition', ($es['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-10-es.pdf' && str_ends_with($es['forklift']['cover'] ?? '', 'cover-es.webp') && ($es['forklift']['language'] ?? '') === 'Español');
 $check('es page: brochures without an edition stay English', ($es['truck']['language'] ?? 'x') === '' && ($es['truck']['file'] ?? '') === 'bob-lift-truck-mounted-cranes-2026.pdf');
 $es_single = $render(['context' => 'product', 'families' => ['forklift'], 'product' => 'CC85', 'product_slug' => 'cc85']);
-$check('es page: chip names the language', str_contains($es_single, 'PDF · Español · 10 pages') && str_contains($es_single, 'download="bob-lift-forklift-fly-jib-cranes-2026-12-04-es.pdf"'));
+$check('es page: chip names the language', str_contains($es_single, 'PDF · Español · 10 pages') && str_contains($es_single, 'download="bob-lift-forklift-fly-jib-cranes-2026-12-10-es.pdf"'));
 $test_language = 'ja';
 $ja = boblift_brochure_items(['forklift']);
-$check('ja page: edition not uploaded yet, English file and EN chip', ($ja['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-04.pdf' && ($ja['forklift']['language'] ?? 'x') === '' && str_ends_with($ja['forklift']['cover'] ?? '', '2026-cover.webp'));
+$check('ja page: edition not uploaded yet, English file and EN chip', ($ja['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-10.pdf' && ($ja['forklift']['language'] ?? 'x') === '' && str_ends_with($ja['forklift']['cover'] ?? '', '2026-cover.webp'));
 $test_language = 'en';
 $en = boblift_brochure_items(['forklift']);
-$check('en page: English edition', ($en['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-04.pdf' && ($en['forklift']['language'] ?? 'x') === '');
+$check('en page: English edition', ($en['forklift']['file'] ?? '') === 'bob-lift-forklift-fly-jib-cranes-2026-12-10.pdf' && ($en['forklift']['language'] ?? 'x') === '');
 foreach (['zh' => '中文', 'ru' => 'Русский', 'ar' => 'العربية'] as $code => $name) {
     $test_language = $code;
     $el = boblift_brochure_items(['electric']);
