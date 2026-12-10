@@ -381,21 +381,46 @@ function boblift_content_insert_replace(string $content, string $from, string $t
         return new WP_Error('boblift_insert_replace', sprintf('The "row" text "%s" occurs %d times in page text; it must occur exactly once.', $row, count($found)), ['status' => 400]);
     }
     $at = $found[0];
-    // The row is the last <tr> opened before the text, up to the first </tr> after it; it must hold no other <tr>.
-    $start = false;
-    if (preg_match_all('~<tr[\s>]~i', substr($content, 0, $at), $opens, PREG_OFFSET_CAPTURE) > 0) {
-        $start = end($opens[0])[1];
+    // The row runs from the last <tr> tag opened before the text to the first </tr> tag after it, with no other row tag
+    // between. Tags are taken from the same scan as the page-text mask, so a "<tr>" inside an attribute value, a
+    // comment or a script or style body is never taken for a row boundary.
+    $start = null;
+    $close = null;
+    foreach (boblift_content_insert_row_tags($content) as [$offset, $length, $opens]) {
+        if ($offset < $at) {
+            $start = $opens ? $offset : null;
+        } elseif ($close === null) {
+            $close = $opens ? false : $offset + $length;
+        }
     }
-    $close = stripos($content, '</tr>', $at);
-    if ($start === false || $close === false || preg_match('~<tr[\s>]|</tr>~i', substr($content, $start + 3, $close - $start - 3)) === 1) {
+    if ($start === null || !is_int($close)) {
         return new WP_Error('boblift_insert_replace', sprintf('The "row" text "%s" is not inside a table row.', $row), ['status' => 400]);
     }
-    $end = $close + strlen('</tr>');
+    $end = $close;
     $piece = boblift_product_specs_replace_one(substr($content, $start, $end - $start), $from, $to, 'row');
     if (is_wp_error($piece)) {
         return $piece;
     }
     return substr($content, 0, $start) . $piece . substr($content, $end);
+}
+
+/**
+ * The <tr> and </tr> tags of an HTML string, as [offset, length, opens] in order. The string is tokenised the way
+ * boblift_product_specs_text_mask() does, so comments and script, style, textarea or title bodies are single tokens and
+ * an attribute value stays inside its tag: only real row tags are listed.
+ */
+function boblift_content_insert_row_tags(string $html): array
+{
+    $tags = [];
+    if (preg_match_all('~<!--.*?(?:-->|\z)|<(script|style|textarea|title)\b.*?(?:</\1\s*>|\z)|<(?:[^>"\']|"[^"]*"|\'[^\']*\')*(?:>|\z)~is', $html, $matches, PREG_OFFSET_CAPTURE) === false) {
+        return [];
+    }
+    foreach ($matches[0] as [$token, $offset]) {
+        if (preg_match('~^<(/?)tr(?:[\s/>]|\z)~i', $token, $name) === 1) {
+            $tags[] = [$offset, strlen($token), $name[1] === ''];
+        }
+    }
+    return $tags;
 }
 
 /**
