@@ -216,7 +216,7 @@ $render_case_filter = static function (string $id, string $filter, string $all_l
     <nav class="boblift-cases-pager hidden" data-cases-pager aria-label="<?php echo esc_attr($case_pagination_label); ?>" data-prev-label="<?php echo esc_attr($ui['previousLabel'] ?? 'Previous'); ?>" data-next-label="<?php echo esc_attr($ui['nextLabel'] ?? 'Next'); ?>"></nav>
 
     <div class="hidden rounded border border-dashed border-blue-200 bg-blue-50/45 p-8 text-center" data-cases-empty>
-        <h2 class="text-2xl font-black tracking-[-0.015em] text-ink"><?php echo esc_html($empty_title); ?></h2>
+        <p class="text-2xl font-black tracking-[-0.015em] text-ink"><?php echo esc_html($empty_title); ?></p>
         <p class="mx-auto mt-3 max-w-[560px] text-sm font-normal leading-7 text-slate-600"><?php echo esc_html($empty_text); ?></p>
         <button class="mt-5 inline-flex h-12 items-center justify-center rounded-sm bg-navy px-6 text-sm font-black text-white" type="button" data-cases-reset><?php echo esc_html($reset_label); ?></button>
     </div>
