@@ -21,7 +21,10 @@ if (!defined('ABSPATH')) {
  * only with other "replace" items: a request that mixes one with any other kind of item is refused. Each item of a list
  * is checked and skipped as above, the result must leave every item done (its "with" present, no "replace" left
  * outside it), so items that overlap or cut into each other are refused, and the whole list is saved at once or not at
- * all.
+ * all. A table can hold the same value in two rows (33 t·m for two models), which no plain phrase can tell apart; such an
+ * item names its row: {"replace": "33 t·m", "with": "34.8 t·m", "row": "1,450 kg at 15.9 m"}. "row" is plain text that
+ * occurs exactly once in page text, inside a <tr>; the item then works only inside that <tr>, with the same rules
+ * (exactly once there, done when only "with" is left), so it too can be sent again safely.
  *
  * An item can also swap an image for a newer copy in the media library: {"image": "/wp-content/uploads/2026/09/a.png",
  * "src": "/wp-content/uploads/2026/11/a-v2.png", "alt": "New alt text"}. "image" is the current src of exactly one
@@ -88,7 +91,7 @@ function boblift_register_rest_content_insert_field(): void
             return true;
         },
         'schema' => [
-            'description' => 'Write only: {"after": snippet, "html": html} adds html after the element holding the snippet; {"replace": text, "with": text} corrects a plain-text phrase (alone, or in a list of "replace" items that do not interfere); {"image": old src, "src": new src, "alt": text} swaps an image for another media library file (inside <picture> also send "source", "width" and "height" for the phone file); {"link": old href, "href": new href} points one link at another URL; {"video": old src, "src": new src, "poster": url} points one <video> at another file; {"picture": img src, "srcset": phone file, "width": w, "height": h} wraps one <img> in <picture> with a phone layout. One item or a list.',
+            'description' => 'Write only: {"after": snippet, "html": html} adds html after the element holding the snippet; {"replace": text, "with": text} corrects a plain-text phrase (alone, or in a list of "replace" items that do not interfere), and with "row": text it works only inside the one table row that holds that text; {"image": old src, "src": new src, "alt": text} swaps an image for another media library file (inside <picture> also send "source", "width" and "height" for the phone file); {"link": old href, "href": new href} points one link at another URL; {"video": old src, "src": new src, "poster": url} points one <video> at another file; {"picture": img src, "srcset": phone file, "width": w, "height": h} wraps one <img> in <picture> with a phone layout. One item or a list.',
             'type' => ['object', 'array'],
             'context' => ['edit'],
         ],
@@ -256,7 +259,7 @@ function boblift_content_insert_apply(string $content, $value): string|WP_Error
     }
     foreach ($inserts as $insert) {
         if (is_array($insert) && array_key_exists('replace', $insert)) {
-            $content = boblift_content_insert_replace($content, (string) ($insert['replace'] ?? ''), (string) ($insert['with'] ?? ''));
+            $content = boblift_content_insert_replace($content, (string) ($insert['replace'] ?? ''), (string) ($insert['with'] ?? ''), (string) ($insert['row'] ?? ''));
             if (is_wp_error($content)) {
                 return $content;
             }
@@ -350,20 +353,74 @@ function boblift_content_insert_replaces_settled(string $content, array $items):
     foreach ($items as $item) {
         $from = (string) ($item['replace'] ?? '');
         $to = (string) ($item['with'] ?? '');
-        if (boblift_content_insert_replace($content, $from, $to) !== $content) {
+        if (boblift_content_insert_replace($content, $from, $to, (string) ($item['row'] ?? '')) !== $content) {
             return new WP_Error('boblift_insert_replace', sprintf('The "replace" items interfere with each other at "%s": after the list is applied that item would not be found done. Send overlapping items in separate requests.', $from), ['status' => 400]);
         }
     }
     return true;
 }
 
-/** Replaces one plain-text phrase in page text, the way boblift_specs "replace" does for products. */
-function boblift_content_insert_replace(string $content, string $from, string $to): string|WP_Error
+/**
+ * Replaces one plain-text phrase in page text, the way boblift_specs "replace" does for products. With $row, only inside
+ * the one table row (<tr>…</tr>) whose page text holds $row, which must occur exactly once in the page text.
+ */
+function boblift_content_insert_replace(string $content, string $from, string $to, string $row = ''): string|WP_Error
 {
-    if ($from === '' || $to === '' || $from === $to || preg_match('/[<>"\'\x00]/', $from . $to)) {
-        return new WP_Error('boblift_insert_replace', 'A "replace" item needs plain-text "replace" and a different, non-empty "with" (no "<", ">" or quotes).', ['status' => 400]);
+    if ($from === '' || $to === '' || $from === $to || preg_match('/[<>"\'\x00]/', $from . $to . $row)) {
+        return new WP_Error('boblift_insert_replace', 'A "replace" item needs plain-text "replace" and a different, non-empty "with" (no "<", ">" or quotes); "row", when sent, is plain text too.', ['status' => 400]);
     }
-    return boblift_product_specs_replace_one($content, $from, $to, 'content');
+    if ($row === '') {
+        return boblift_product_specs_replace_one($content, $from, $to, 'content');
+    }
+    $mask = boblift_product_specs_text_mask($content);
+    $found = $mask === null ? [] : array_values(array_filter(
+        boblift_product_specs_offsets($content, $row),
+        static fn(int $at): bool => !str_contains(substr($mask, $at, strlen($row)), "\0")
+    ));
+    if (count($found) !== 1) {
+        return new WP_Error('boblift_insert_replace', sprintf('The "row" text "%s" occurs %d times in page text; it must occur exactly once.', $row, count($found)), ['status' => 400]);
+    }
+    $at = $found[0];
+    // The row runs from the last <tr> tag opened before the text to the first </tr> tag after it, with no other row tag
+    // between. Tags are taken from the same scan as the page-text mask, so a "<tr>" inside an attribute value, a
+    // comment or a script or style body is never taken for a row boundary.
+    $start = null;
+    $close = null;
+    foreach (boblift_content_insert_row_tags($content) as [$offset, $length, $opens]) {
+        if ($offset < $at) {
+            $start = $opens ? $offset : null;
+        } elseif ($close === null) {
+            $close = $opens ? false : $offset + $length;
+        }
+    }
+    if ($start === null || !is_int($close)) {
+        return new WP_Error('boblift_insert_replace', sprintf('The "row" text "%s" is not inside a table row.', $row), ['status' => 400]);
+    }
+    $end = $close;
+    $piece = boblift_product_specs_replace_one(substr($content, $start, $end - $start), $from, $to, 'row');
+    if (is_wp_error($piece)) {
+        return $piece;
+    }
+    return substr($content, 0, $start) . $piece . substr($content, $end);
+}
+
+/**
+ * The <tr> and </tr> tags of an HTML string, as [offset, length, opens] in order. The string is tokenised the way
+ * boblift_product_specs_text_mask() does, so comments and script, style, textarea or title bodies are single tokens and
+ * an attribute value stays inside its tag: only real row tags are listed.
+ */
+function boblift_content_insert_row_tags(string $html): array
+{
+    $tags = [];
+    if (preg_match_all('~<!--.*?(?:-->|\z)|<(script|style|textarea|title)\b.*?(?:</\1\s*>|\z)|<(?:[^>"\']|"[^"]*"|\'[^\']*\')*(?:>|\z)~is', $html, $matches, PREG_OFFSET_CAPTURE) === false) {
+        return [];
+    }
+    foreach ($matches[0] as [$token, $offset]) {
+        if (preg_match('~^<(/?)tr(?:[\s/>]|\z)~i', $token, $name) === 1) {
+            $tags[] = [$offset, strlen($token), $name[1] === ''];
+        }
+    }
+    return $tags;
 }
 
 /**
