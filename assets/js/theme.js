@@ -6244,7 +6244,7 @@
   const VERSION = 1;
   const YEAR = 365 * 24 * 60 * 60;
   const TOOL_COOKIES = {
-    analytics: /^(_ga|_gid|_gat|_dc_gtm)/,
+    analytics: /^(_ga|_gid|_gat|_dc_gtm|_clck|_clsk)/,
     advertising: /^(_gcl|_uet)/,
   };
 
@@ -6476,6 +6476,10 @@
       if (typeof window.gtag === 'function') {
         const ads = next.advertising === true ? 'granted' : 'denied';
         window.gtag('consent', 'update', { analytics_storage: next.analytics === true ? 'granted' : 'denied', ad_storage: ads, ad_user_data: ads, ad_personalization: ads });
+      }
+      // Clarity (inc/consent.php) through its own consent API; refusing analytics makes it delete its cookies and end the session.
+      if (window.bobliftClarity && typeof window.clarity === 'function') {
+        window.clarity('consentv2', { ad_Storage: next.advertising === true ? 'granted' : 'denied', analytics_Storage: next.analytics === true ? 'granted' : 'denied' });
       }
       const declined = categories.filter((name) => !next[name]);
       if (declined.length) clearToolCookies(declined);
