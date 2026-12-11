@@ -3625,6 +3625,15 @@
         throw new Error(catalogText('saveFailed', 'The catalog request could not be saved. Please try again.'));
       }
       if (!response.ok || !data.success) throw new Error(data?.data?.message || catalogText('saveFailed', 'The catalog request could not be saved. Please try again.'));
+      // A saved catalog request as a plain dataLayer event, for triggers in a Tag Manager container (inc/consent.php),
+      // like inquiry_submitted for inquiries. It carries no personal data; each tag's consent settings decide what is sent.
+      if (window.bobliftTracking === true) {
+        window.dataLayer?.push({
+          event: 'catalog_requested',
+          form: 'catalog',
+          catalog_product: String(qs('[data-catalog-product-field]', form)?.value || '').slice(0, 120),
+        });
+      }
       const downloadUrl = data?.data?.downloadUrl || '';
       const success = qs('[data-catalog-success]', catalogModal);
       const downloadLink = qs('[data-catalog-download-link]', catalogModal);
