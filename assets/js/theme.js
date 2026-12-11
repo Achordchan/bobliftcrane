@@ -7350,3 +7350,51 @@
   }, { once: true });
   window.setTimeout(stop, 8000);
 })();
+
+// WhatsApp links carry the page the visitor wrote from: the salesperson then sees which product or article brought the chat,
+// which the site itself never learns once the conversation moves to WhatsApp. A link without a message gets a short greeting,
+// the page title and its address; one with a message (a product's "I am interested in …") keeps it and gets the address
+// added. Only the path goes in, never the query string (ad click IDs, ?model= and the like). Set at click time, before the
+// browser follows the link, so links drawn later (dialogs, the series switcher) are covered too.
+(() => {
+  const WHATSAPP = /^https?:\/\/(?:wa\.me|api\.whatsapp\.com|(?:web\.)?whatsapp\.com)\//i;
+  // Greetings translated with DeepL (2026-12-11).
+  const GREETINGS = {
+    en: 'Hello BOB-LIFT, I have a question about this page:',
+    es: 'Hola, BOB-LIFT, tengo una pregunta sobre esta página:',
+    fr: "Bonjour BOB-LIFT, j'ai une question concernant cette page :",
+    ru: 'Здравствуйте, BOB-LIFT, у меня есть вопрос по поводу этой страницы:',
+    ar: 'مرحبًا BOB-LIFT، لدي سؤال بخصوص هذه الصفحة:',
+    ja: 'BOB-LIFT様、このページについて質問があります：',
+    zh: '您好，BOB-LIFT，我对这一页有个问题：',
+  };
+  const addPage = (link) => {
+    let url;
+    try {
+      url = new URL(link.href);
+    } catch {
+      return;
+    }
+    if (!WHATSAPP.test(url.href)) return;
+    const page = `${window.location.origin}${window.location.pathname}`;
+    const text = url.searchParams.get('text') || '';
+    if (text.includes(page)) return;
+    let message = `${text}\n${page}`;
+    if (!text.trim()) {
+      const lang = (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
+      const title = document.title.replace(/\s*[|–-]\s*BOB-LIFT.*$/i, '').trim();
+      message = [GREETINGS[lang] || GREETINGS.en, title, page].filter(Boolean).join('\n');
+    }
+    // Spaces as %20, not the "+" URLSearchParams would write: WhatsApp shows a "+" literally in some clients.
+    url.searchParams.delete('text');
+    const rest = url.searchParams.toString();
+    link.href = `${url.origin}${url.pathname}?${rest ? `${rest}&` : ''}text=${encodeURIComponent(message)}`;
+  };
+  const onClick = (event) => {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (link) addPage(link);
+  };
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('auxclick', onClick, true);
+})();
