@@ -76,12 +76,28 @@ function boblift_gtm_container(): string
     return preg_match('~^GTM-[A-Z0-9]{4,12}$~', $value) ? $value : '';
 }
 
-/** The consent categories the saved tags serve, in banner order: analytics for GA4, advertising for Google Ads, both for GTM. */
+/**
+ * The Microsoft Clarity project ID saved in the admin ("abcd1234ef"), or '' when none or malformed. Clarity (session recordings
+ * and heatmaps) loads with the Google tag and is told the banner's choice through its consent API (boblift_clarity_markup).
+ */
+function boblift_clarity_id(): string
+{
+    if (!boblift_google_tags_allowed()) {
+        return '';
+    }
+    $value = function_exists('boblift_form_security_options') ? strtolower(trim((string) (boblift_form_security_options()['clarity_project'] ?? ''))) : '';
+    return preg_match('~^[a-z0-9]{6,20}$~', $value) ? $value : '';
+}
+
+/** The consent categories the saved tags serve, in banner order: analytics for GA4 and Clarity, advertising for Google Ads, both for GTM. */
 function boblift_consent_categories(): array
 {
     $categories = [];
     foreach (boblift_google_tag_ids() as $id) {
         $categories[str_starts_with($id, 'G-') ? 'analytics' : 'advertising'] = true;
+    }
+    if (boblift_clarity_id() !== '') {
+        $categories['analytics'] = true;
     }
     // What a Tag Manager container fires is set outside the site, so it may need either kind of consent.
     if (boblift_gtm_container() !== '') {
@@ -138,8 +154,27 @@ function boblift_google_tag_markup(): string
 add_action('wp_head', static function (): void {
     if (!is_admin()) {
         echo boblift_google_tag_markup(); // Built from validated IDs only.
+        echo boblift_clarity_markup(); // Built from a validated ID only.
     }
 }, 0);
+
+/**
+ * Clarity, for <head> after the Google tag; '' when no project ID is saved. A choice in the boblift_consent cookie is passed to
+ * Clarity's consent API at once (assets/js/theme.js passes later ones); without one Clarity keeps its own default, which sets
+ * no cookies for visitors in the EEA, the UK and Switzerland.
+ */
+function boblift_clarity_markup(): string
+{
+    $id = boblift_clarity_id();
+    if ($id === '') {
+        return '';
+    }
+    $script = '(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,"clarity","script",' . wp_json_encode($id) . ');'
+        . '(function(){try{var m=document.cookie.match(/(?:^|; )boblift_consent=([^;]*)/),v=m&&JSON.parse(decodeURIComponent(m[1]));if(!v||v.v!==1)return;'
+        . 'clarity("consentv2",{ad_Storage:v.advertising===true?"granted":"denied",analytics_Storage:v.analytics===true?"granted":"denied"})}catch(e){}})();'
+        . 'window.bobliftClarity=true;';
+    return '<script>' . $script . '</script>' . "\n";
+}
 
 /** The banner's words; translated through inc/translations/consent.php like the rest of the static copy. */
 function boblift_consent_text(): array

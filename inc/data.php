@@ -277,6 +277,8 @@ function boblift_form_security_defaults(): array
         'gtm_container' => '',
         // Containers that replace it on one language's pages, as "es=GTM-…" pairs.
         'gtm_container_languages' => '',
+        // Microsoft Clarity project ID (session recordings and heatmaps), loaded by inc/consent.php.
+        'clarity_project' => '',
         // Inquiry senders to block (inc/inquiry-guard.php): emails, @domains, IPs or ranges, one per line.
         'inquiry_blocklist' => '',
         // Keep each inquiry's IP: turned on once every language's saved privacy policy says IPs are kept.
