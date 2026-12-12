@@ -2370,7 +2370,8 @@ function boblift_page_hero_image_setting(mixed $image, string $fallback): string
  *
  * Keys: label, title, title_highlight (phrase shown in blue), text, meta (small line under the text),
  * image (URL or theme path), image_alt, image_position (CSS object-position),
- * links (list of [label, href, icon, external]), class, attrs (already escaped, for scripts).
+ * links (list of [label, href, icon, external]), class, attrs (already escaped, for scripts),
+ * phone_compact (below 640px: no photo, which is not even downloaded there, and tighter type; input.css).
  */
 function boblift_page_hero(array|string $hero, string $title = '', string $description = '', string $image = '', string $buttons = ''): void
 {
@@ -2389,15 +2390,18 @@ function boblift_page_hero(array|string $hero, string $title = '', string $descr
     // The brand name never breaks at its hyphen ("BOB-" / "LIFT").
     $title_html = str_replace('BOB-LIFT', '<span class="whitespace-nowrap">BOB-LIFT</span>', $title_html);
     $meta = trim((string) ($hero['meta'] ?? ''));
+    $phone_compact = !empty($hero['phone_compact']);
     $links = array_values(array_filter(is_array($hero['links'] ?? null) ? $hero['links'] : [], static fn($link): bool => is_array($link) && trim((string) ($link['label'] ?? '')) !== ''));
     $inner_class = $has_image
         ? 'px-5 py-6 sm:px-8 lg:flex lg:min-h-[320px] lg:max-w-[46%] lg:flex-col lg:justify-center lg:py-10 xl:min-h-[340px] xl:px-12 2xl:min-h-[360px] 2xl:max-w-[44%] min-[1920px]:min-h-[380px]'
         : 'px-5 py-7 sm:px-8 md:py-10 xl:px-12 xl:py-12';
     ?>
-    <section class="boblift-page-hero relative overflow-hidden rounded border border-line bg-white shadow-card <?php echo esc_attr((string) ($hero['class'] ?? '')); ?>" <?php echo (string) ($hero['attrs'] ?? ''); ?>>
+    <section class="boblift-page-hero relative overflow-hidden rounded border border-line bg-white shadow-card<?php echo $phone_compact ? ' boblift-page-hero--phone-compact' : ''; ?> <?php echo esc_attr((string) ($hero['class'] ?? '')); ?>" <?php echo (string) ($hero['attrs'] ?? ''); ?>>
         <?php if ($has_image) : ?>
             <div class="boblift-page-hero-media relative aspect-[11/5] w-full overflow-hidden bg-mist sm:aspect-[3/1] lg:absolute lg:inset-y-0 lg:end-0 lg:aspect-auto lg:w-[72%] lg:bg-white xl:w-[66%] 2xl:w-[62%] min-[1920px]:w-[56%]">
+                <?php if ($phone_compact) : // An empty source on phones, where the photo is hidden, so it is never fetched. ?><picture><source media="(max-width: 639.98px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><?php endif; ?>
                 <img class="absolute inset-0 h-full w-full object-cover" style="object-position: <?php echo esc_attr((string) ($hero['image_position'] ?? 'right 30%')); ?>" <?php echo boblift_img_src(boblift_page_hero_image($image), '(min-width: 1024px) 62vw, 100vw', 1600); ?> alt="<?php echo esc_attr((string) ($hero['image_alt'] ?? '')); ?>" loading="eager" decoding="async" fetchpriority="high" data-banner-image>
+                <?php if ($phone_compact) : ?></picture><?php endif; ?>
             </div>
         <?php endif; ?>
         <div class="boblift-page-hero-inner relative z-10 <?php echo esc_attr($inner_class); ?>">

@@ -2345,7 +2345,48 @@
     qrModal.classList.add('hidden');
     qrModal.classList.remove('grid');
   };
-  qsa('[data-qr-open]').forEach((button) => button.addEventListener('click', openQr));
+  // WeChat: a phone or tablet cannot scan a QR code on its own screen (Clarity, 2026-12-11: the code was the most tapped
+  // thing on the home page on phones, often tapped again and again). There the ID is copied and a note says to search for
+  // it in WeChat; if copying is refused the QR card opens, which shows the ID too. Desktops keep the QR card. Either way
+  // GA4 gets Event_Click_WeChat (wechat_action copy_id or qr), and Tag Manager a wechat_click event, so WeChat counts as
+  // a contact like WhatsApp and Email.
+  const wechatToast = qs('[data-wechat-toast]');
+  let wechatToastTimer = 0;
+  const reportWechat = (action) => {
+    if (typeof window.gtag === 'function') window.gtag('event', 'Event_Click_WeChat', { wechat_action: action, transport_type: 'beacon' });
+    window.dataLayer?.push({ event: 'wechat_click', wechat_action: action });
+  };
+  const copyText = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch { /* no Clipboard API here (some in-app browsers): the older copy command below */ }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.append(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    area.remove();
+    return copied;
+  };
+  const openWechat = async () => {
+    const id = qrModal?.dataset.wechatId || '';
+    if (id && wechatToast && window.matchMedia('(hover: none) and (pointer: coarse)').matches && await copyText(id)) {
+      wechatToast.textContent = qrModal.dataset.wechatCopied || id;
+      wechatToast.classList.remove('hidden');
+      window.clearTimeout(wechatToastTimer);
+      wechatToastTimer = window.setTimeout(() => wechatToast.classList.add('hidden'), 6000);
+      reportWechat('copy_id');
+      return;
+    }
+    openQr();
+    reportWechat('qr');
+  };
+  qsa('[data-qr-open]').forEach((button) => button.addEventListener('click', openWechat));
   qsa('[data-qr-close]').forEach((button) => button.addEventListener('click', closeQr));
   qrModal?.addEventListener('click', (event) => {
     if (event.target === qrModal) closeQr();

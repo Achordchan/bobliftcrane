@@ -386,6 +386,8 @@ $filter_bar = static function () use ($filter_dropdown, $category_filter_tree, $
             'image' => $banner_initial['image'],
             'image_alt' => $banner_initial['imageAlt'],
             'class' => 'mb-6 md:mb-7',
+            // Phones: the first product card shows on the first screen (no photo, tighter type; the card itself has one).
+            'phone_compact' => true,
             'attrs' => 'data-product-banner data-banner-default="' . esc_attr(wp_json_encode($banner_default, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . '" data-banner-categories="' . esc_attr(wp_json_encode($banner_categories, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . '"',
         ]);
         $filter_bar();
@@ -423,7 +425,7 @@ $filter_bar = static function () use ($filter_dropdown, $category_filter_tree, $
             </nav>
         <?php endif; ?>
         <?php if ($capacity_links) : ?>
-            <nav id="by-capacity" class="mb-6 flex scroll-mt-6 items-center gap-3 lg:mb-7" aria-label="<?php echo esc_attr(boblift_localized_static_text('Browse by capacity')); ?>">
+            <nav id="by-capacity" class="mb-4 flex scroll-mt-6 items-center gap-3 sm:mb-6 lg:mb-7" aria-label="<?php echo esc_attr(boblift_localized_static_text('Browse by capacity')); ?>">
                 <span class="shrink-0 text-sm font-black text-slate-500"><?php echo esc_html(boblift_localized_static_text('Browse by capacity')); ?></span>
                 <div class="flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden">
                     <?php foreach ($capacity_links as $size => [$capacity_label, $capacity_url]) : ?>
@@ -437,7 +439,7 @@ $filter_bar = static function () use ($filter_dropdown, $category_filter_tree, $
             </nav>
         <?php endif; ?>
 
-        <div class="mb-6 flex scroll-mt-6 flex-col gap-4 md:flex-row md:items-center md:justify-between lg:mb-7" data-products-toolbar>
+        <div class="mb-4 flex scroll-mt-6 flex-col gap-3 sm:mb-6 sm:gap-4 md:flex-row md:items-center md:justify-between lg:mb-7" data-products-toolbar>
             <div class="flex flex-wrap items-center gap-3">
                 <p class="text-sm font-black text-slate-500 md:text-base"><?php echo wp_kses(str_replace(['{count}', '{total}'], ['<span data-product-count>' . esc_html((string) count($products)) . '</span>', '<span data-product-total>' . esc_html((string) count($products)) . '</span>'], (string) ($archive_ui['showingTemplate'] ?? 'Showing {count} of {total} products')), ['span' => ['data-product-count' => true, 'data-product-total' => true]]); ?></p>
                 <p class="hidden items-center gap-3 text-sm font-black text-slate-500 md:text-base" data-product-page><span class="h-4 w-px bg-[#D8DEE8]" aria-hidden="true"></span><span data-product-page-text></span></p>
