@@ -3248,6 +3248,36 @@
     }
     if (qs('.cf-turnstile', scope)) window.turnstile.reset();
   };
+  // The inquiry and catalog dialogs draw their check (data-turnstile-widget) when they open. A visitor who sends before it
+  // has an answer (still running, or waiting for a tap on its box, which Cloudflare asks of some in-app browsers and
+  // networks) used to be turned away by the server with "Please complete the verification", often twice in a row, and
+  // gave up: Clarity showed such paired sends from phones on 2026-12-11 with nothing saved. Same wait as the page forms
+  // (awaitPageFormToken): up to 3 seconds, the check run again, up to 6 more; with still no answer the form goes without
+  // it (useTurnstileFallback), which the inquiry plugin accepts only a few times per address and marks as unchecked.
+  const awaitDialogToken = (form) => {
+    const widget = qs('[data-turnstile-widget][data-turnstile-widget-id]', form);
+    const token = () => String(qs('input[name="cf-turnstile-response"]', form)?.value || '');
+    if (!widget || turnstileFallbackOn(form) || !window.turnstile?.reset || token()) return Promise.resolve();
+    const waitFor = (ms) => new Promise((resolve) => {
+      const started = Date.now();
+      const poll = window.setInterval(() => {
+        if (!token() && Date.now() - started < ms) return;
+        window.clearInterval(poll);
+        resolve(!!token());
+      }, 250);
+    });
+    return waitFor(3000).then((ready) => {
+      if (ready) return true;
+      try {
+        window.turnstile.reset(widget.dataset.turnstileWidgetId);
+      } catch {
+        return false;
+      }
+      return waitFor(6000);
+    }).then((ready) => {
+      if (!ready) useTurnstileFallback(form);
+    });
+  };
   // Phones get the inquiry form as a full-screen page instead of a sheet rising from the bottom (the sheet fought the iOS
   // keyboard). On for every phone visitor since 2026-11-03 (set the constant back to false to return to the sheet; ?fs=1
   // then works as a per-browser trial again). Same form, same fields, same submit and tracking either way.
@@ -3435,17 +3465,16 @@
       form.dataset.submitting = 'true';
       inquiryModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
       await renderLazyTurnstile(form);
-      // Drawn now: the visitor completes it and sends again. Could not load: sent without it, as below.
-      if (!turnstileFallbackOn(form)) {
-        form.dataset.submitting = 'false';
-        inquiryModalStatus(quoteFormMessage('verificationSubmitAgain', 'Please complete the verification and submit again.'), 'error');
-        return;
-      }
+      // Drawn now, or could not load (then sent without it): either way this send goes on, after the wait below.
     }
     updateInquiryModalProductSlug();
     const submit = qs('[data-inquiry-modal-submit]', form);
     form.dataset.submitting = 'true';
     submit?.setAttribute('disabled', 'disabled');
+    if (!turnstileFallbackOn(form) && !String(qs('input[name="cf-turnstile-response"]', form)?.value || '')) {
+      inquiryModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
+      await awaitDialogToken(form);
+    }
     inquiryModalStatus(quoteFormMessage('saving', 'Sending your inquiry...'), 'info');
     initInquiryCharacters()?.submitting();
     try {
@@ -3599,15 +3628,14 @@
       form.dataset.submitting = 'true';
       catalogModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
       await renderLazyTurnstile(form);
-      if (!turnstileFallbackOn(form)) {
-        form.dataset.submitting = 'false';
-        catalogModalStatus(quoteFormMessage('verificationSubmitAgain', 'Please complete the verification and submit again.'), 'error');
-        return;
-      }
     }
     const submit = qs('[data-catalog-submit]', form);
     form.dataset.submitting = 'true';
     submit?.setAttribute('disabled', 'disabled');
+    if (!turnstileFallbackOn(form) && !String(qs('input[name="cf-turnstile-response"]', form)?.value || '')) {
+      catalogModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
+      await awaitDialogToken(form);
+    }
     catalogModalStatus(catalogText('saving', 'Saving your catalog request...'), 'info');
     try {
       await refreshFormNonce(form, 'catalog');
