@@ -3250,14 +3250,13 @@
   };
   // The inquiry and catalog dialogs draw their check (data-turnstile-widget) when they open. A visitor who sends before it
   // has an answer (still running, or waiting for a tap on its box, which Cloudflare asks of some in-app browsers and
-  // networks) used to be turned away by the server with "Please complete the verification", often twice in a row, and
-  // gave up: Clarity showed such paired sends from phones on 2026-12-11 with nothing saved. Same wait as the page forms
-  // (awaitPageFormToken): up to 3 seconds, the check run again, up to 6 more; with still no answer the form goes without
-  // it (useTurnstileFallback), which the inquiry plugin accepts only a few times per address and marks as unchecked.
+  // networks) went to the server empty and was always turned away with "Please complete the verification". Same wait as
+  // the page forms (awaitPageFormToken): up to 3 seconds, the check run again, up to 6 more. Resolves true once there is
+  // an answer (or no check to wait for); false means the visitor still has to complete the box.
   const awaitDialogToken = (form) => {
     const widget = qs('[data-turnstile-widget][data-turnstile-widget-id]', form);
     const token = () => String(qs('input[name="cf-turnstile-response"]', form)?.value || '');
-    if (!widget || turnstileFallbackOn(form) || !window.turnstile?.reset || token()) return Promise.resolve();
+    if (!widget || turnstileFallbackOn(form) || !window.turnstile?.reset || token()) return Promise.resolve(true);
     const waitFor = (ms) => new Promise((resolve) => {
       const started = Date.now();
       const poll = window.setInterval(() => {
@@ -3274,8 +3273,6 @@
         return false;
       }
       return waitFor(6000);
-    }).then((ready) => {
-      if (!ready) useTurnstileFallback(form);
     });
   };
   // Phones get the inquiry form as a full-screen page instead of a sheet rising from the bottom (the sheet fought the iOS
@@ -3422,13 +3419,26 @@
   const validateInquiryModalForm = () => {
     const form = qs('[data-inquiry-modal-form]', inquiryModal || document);
     if (!form) return true;
-    const invalid = qsa('input, select, textarea', form).find((field) => !field.checkValidity());
-    if (invalid) {
-      window.setTimeout(() => invalid.reportValidity(), 0);
+    // The form is novalidate, and in-app browsers (Facebook, Instagram) often show no bubble for reportValidity(): Clarity
+    // (2026-12-11) showed phone visitors pressing Send on an empty form and seeing nothing change. So the empty or wrong
+    // fields are also marked red (aria-invalid, styled in input.css), the first one gets the focus, and the status line
+    // says what is missing.
+    const fields = qsa('input, select, textarea', form);
+    fields.forEach((field) => field.removeAttribute('aria-invalid'));
+    const invalid = fields.filter((field) => !field.checkValidity());
+    if (invalid.length) {
+      invalid.forEach((field) => field.setAttribute('aria-invalid', 'true'));
+      inquiryModalStatus(quoteFormMessage('requiredFields', 'Please enter a valid email address and project details.'), 'error');
+      invalid[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      invalid[0].focus({ preventScroll: true });
+      window.setTimeout(() => invalid[0].reportValidity(), 0);
       return false;
     }
     return true;
   };
+  qs('[data-inquiry-modal-form]', inquiryModal || document)?.addEventListener('input', (event) => {
+    if (event.target instanceof Element && event.target.getAttribute('aria-invalid') === 'true' && event.target.checkValidity?.()) event.target.removeAttribute('aria-invalid');
+  });
   document.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-inquiry-modal-open]');
     if (!trigger || !inquiryModal) return;
@@ -3473,7 +3483,13 @@
     submit?.setAttribute('disabled', 'disabled');
     if (!turnstileFallbackOn(form) && !String(qs('input[name="cf-turnstile-response"]', form)?.value || '')) {
       inquiryModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
-      await awaitDialogToken(form);
+      if (!(await awaitDialogToken(form))) {
+        form.dataset.submitting = 'false';
+        submit?.removeAttribute('disabled');
+        inquiryModalStatus(quoteFormMessage('verificationRequired', 'Please complete the verification and try again.'), 'error');
+        qs('[data-turnstile-widget]', form)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
     }
     inquiryModalStatus(quoteFormMessage('saving', 'Sending your inquiry...'), 'info');
     initInquiryCharacters()?.submitting();
@@ -3634,7 +3650,13 @@
     submit?.setAttribute('disabled', 'disabled');
     if (!turnstileFallbackOn(form) && !String(qs('input[name="cf-turnstile-response"]', form)?.value || '')) {
       catalogModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
-      await awaitDialogToken(form);
+      if (!(await awaitDialogToken(form))) {
+        form.dataset.submitting = 'false';
+        submit?.removeAttribute('disabled');
+        catalogModalStatus(quoteFormMessage('verificationRequired', 'Please complete the verification and try again.'), 'error');
+        qs('[data-turnstile-widget]', form)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
     }
     catalogModalStatus(catalogText('saving', 'Saving your catalog request...'), 'info');
     try {
