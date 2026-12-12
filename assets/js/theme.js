@@ -2345,7 +2345,48 @@
     qrModal.classList.add('hidden');
     qrModal.classList.remove('grid');
   };
-  qsa('[data-qr-open]').forEach((button) => button.addEventListener('click', openQr));
+  // WeChat: a phone or tablet cannot scan a QR code on its own screen (Clarity, 2026-12-11: the code was the most tapped
+  // thing on the home page on phones, often tapped again and again). There the ID is copied and a note says to search for
+  // it in WeChat; if copying is refused the QR card opens, which shows the ID too. Desktops keep the QR card. Either way
+  // GA4 gets Event_Click_WeChat (wechat_action copy_id or qr), and Tag Manager a wechat_click event, so WeChat counts as
+  // a contact like WhatsApp and Email.
+  const wechatToast = qs('[data-wechat-toast]');
+  let wechatToastTimer = 0;
+  const reportWechat = (action) => {
+    if (typeof window.gtag === 'function') window.gtag('event', 'Event_Click_WeChat', { wechat_action: action, transport_type: 'beacon' });
+    window.dataLayer?.push({ event: 'wechat_click', wechat_action: action });
+  };
+  const copyText = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch { /* no Clipboard API here (some in-app browsers): the older copy command below */ }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.append(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    area.remove();
+    return copied;
+  };
+  const openWechat = async () => {
+    const id = qrModal?.dataset.wechatId || '';
+    if (id && wechatToast && window.matchMedia('(hover: none) and (pointer: coarse)').matches && await copyText(id)) {
+      wechatToast.textContent = qrModal.dataset.wechatCopied || id;
+      wechatToast.classList.remove('hidden');
+      window.clearTimeout(wechatToastTimer);
+      wechatToastTimer = window.setTimeout(() => wechatToast.classList.add('hidden'), 6000);
+      reportWechat('copy_id');
+      return;
+    }
+    openQr();
+    reportWechat('qr');
+  };
+  qsa('[data-qr-open]').forEach((button) => button.addEventListener('click', openWechat));
   qsa('[data-qr-close]').forEach((button) => button.addEventListener('click', closeQr));
   qrModal?.addEventListener('click', (event) => {
     if (event.target === qrModal) closeQr();
@@ -3248,6 +3289,33 @@
     }
     if (qs('.cf-turnstile', scope)) window.turnstile.reset();
   };
+  // The inquiry and catalog dialogs draw their check (data-turnstile-widget) when they open. A visitor who sends before it
+  // has an answer (still running, or waiting for a tap on its box, which Cloudflare asks of some in-app browsers and
+  // networks) went to the server empty and was always turned away with "Please complete the verification". Same wait as
+  // the page forms (awaitPageFormToken): up to 3 seconds, the check run again, up to 6 more. Resolves true once there is
+  // an answer (or no check to wait for); false means the visitor still has to complete the box.
+  const awaitDialogToken = (form) => {
+    const widget = qs('[data-turnstile-widget][data-turnstile-widget-id]', form);
+    const token = () => String(qs('input[name="cf-turnstile-response"]', form)?.value || '');
+    if (!widget || turnstileFallbackOn(form) || !window.turnstile?.reset || token()) return Promise.resolve(true);
+    const waitFor = (ms) => new Promise((resolve) => {
+      const started = Date.now();
+      const poll = window.setInterval(() => {
+        if (!token() && Date.now() - started < ms) return;
+        window.clearInterval(poll);
+        resolve(!!token());
+      }, 250);
+    });
+    return waitFor(3000).then((ready) => {
+      if (ready) return true;
+      try {
+        window.turnstile.reset(widget.dataset.turnstileWidgetId);
+      } catch {
+        return false;
+      }
+      return waitFor(6000);
+    });
+  };
   // Phones get the inquiry form as a full-screen page instead of a sheet rising from the bottom (the sheet fought the iOS
   // keyboard). On for every phone visitor since 2026-11-03 (set the constant back to false to return to the sheet; ?fs=1
   // then works as a per-browser trial again). Same form, same fields, same submit and tracking either way.
@@ -3392,13 +3460,26 @@
   const validateInquiryModalForm = () => {
     const form = qs('[data-inquiry-modal-form]', inquiryModal || document);
     if (!form) return true;
-    const invalid = qsa('input, select, textarea', form).find((field) => !field.checkValidity());
-    if (invalid) {
-      window.setTimeout(() => invalid.reportValidity(), 0);
+    // The form is novalidate, and in-app browsers (Facebook, Instagram) often show no bubble for reportValidity(): Clarity
+    // (2026-12-11) showed phone visitors pressing Send on an empty form and seeing nothing change. So the empty or wrong
+    // fields are also marked red (aria-invalid, styled in input.css), the first one gets the focus, and the status line
+    // says what is missing.
+    const fields = qsa('input, select, textarea', form);
+    fields.forEach((field) => field.removeAttribute('aria-invalid'));
+    const invalid = fields.filter((field) => !field.checkValidity());
+    if (invalid.length) {
+      invalid.forEach((field) => field.setAttribute('aria-invalid', 'true'));
+      inquiryModalStatus(quoteFormMessage('requiredFields', 'Please enter a valid email address and project details.'), 'error');
+      invalid[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      invalid[0].focus({ preventScroll: true });
+      window.setTimeout(() => invalid[0].reportValidity(), 0);
       return false;
     }
     return true;
   };
+  qs('[data-inquiry-modal-form]', inquiryModal || document)?.addEventListener('input', (event) => {
+    if (event.target instanceof Element && event.target.getAttribute('aria-invalid') === 'true' && event.target.checkValidity?.()) event.target.removeAttribute('aria-invalid');
+  });
   document.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-inquiry-modal-open]');
     if (!trigger || !inquiryModal) return;
@@ -3435,17 +3516,22 @@
       form.dataset.submitting = 'true';
       inquiryModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
       await renderLazyTurnstile(form);
-      // Drawn now: the visitor completes it and sends again. Could not load: sent without it, as below.
-      if (!turnstileFallbackOn(form)) {
-        form.dataset.submitting = 'false';
-        inquiryModalStatus(quoteFormMessage('verificationSubmitAgain', 'Please complete the verification and submit again.'), 'error');
-        return;
-      }
+      // Drawn now, or could not load (then sent without it): either way this send goes on, after the wait below.
     }
     updateInquiryModalProductSlug();
     const submit = qs('[data-inquiry-modal-submit]', form);
     form.dataset.submitting = 'true';
     submit?.setAttribute('disabled', 'disabled');
+    if (!turnstileFallbackOn(form) && !String(qs('input[name="cf-turnstile-response"]', form)?.value || '')) {
+      inquiryModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
+      if (!(await awaitDialogToken(form))) {
+        form.dataset.submitting = 'false';
+        submit?.removeAttribute('disabled');
+        inquiryModalStatus(quoteFormMessage('verificationRequired', 'Please complete the verification and try again.'), 'error');
+        qs('[data-turnstile-widget]', form)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+    }
     inquiryModalStatus(quoteFormMessage('saving', 'Sending your inquiry...'), 'info');
     initInquiryCharacters()?.submitting();
     try {
@@ -3599,15 +3685,20 @@
       form.dataset.submitting = 'true';
       catalogModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
       await renderLazyTurnstile(form);
-      if (!turnstileFallbackOn(form)) {
-        form.dataset.submitting = 'false';
-        catalogModalStatus(quoteFormMessage('verificationSubmitAgain', 'Please complete the verification and submit again.'), 'error');
-        return;
-      }
     }
     const submit = qs('[data-catalog-submit]', form);
     form.dataset.submitting = 'true';
     submit?.setAttribute('disabled', 'disabled');
+    if (!turnstileFallbackOn(form) && !String(qs('input[name="cf-turnstile-response"]', form)?.value || '')) {
+      catalogModalStatus(quoteFormMessage('verificationLoading', 'Loading verification...'), 'info');
+      if (!(await awaitDialogToken(form))) {
+        form.dataset.submitting = 'false';
+        submit?.removeAttribute('disabled');
+        catalogModalStatus(quoteFormMessage('verificationRequired', 'Please complete the verification and try again.'), 'error');
+        qs('[data-turnstile-widget]', form)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+    }
     catalogModalStatus(catalogText('saving', 'Saving your catalog request...'), 'info');
     try {
       await refreshFormNonce(form, 'catalog');

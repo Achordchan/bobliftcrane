@@ -898,6 +898,20 @@ img { max-width: 100%; }
   }
 }
 
+/* Phones, product lists (boblift_page_hero phone_compact): the first product card shows on the first screen. Clarity,
+   2026-12-11: half the phone visitors of /truck-mounted-crane/ scrolled no more than 5–10% of it, and the first card sat
+   below the contact bar. The banner photo goes (the cards have their own, and the photo is not fetched here) and the
+   heading block tightens; the intro text and the sections below stay as they are. */
+@media (max-width: 639.98px) {
+  .boblift-product-listing { padding-top: 12px; }
+  .boblift-product-listing .boblift-page-hero--phone-compact { margin-bottom: 14px; }
+  .boblift-page-hero--phone-compact .boblift-page-hero-media { display: none; }
+  .boblift-page-hero--phone-compact .boblift-page-hero-inner { padding: 16px 20px 18px; }
+  .boblift-page-hero--phone-compact .boblift-page-hero-label { margin-bottom: 8px; }
+  .boblift-page-hero--phone-compact .boblift-page-hero-title { font-size: clamp(22px, 7vw, 28px); text-wrap: balance; }
+  .boblift-page-hero--phone-compact .boblift-page-hero-text { margin-top: 8px; }
+}
+
 /* Home hero: the photo fades into white beside the headline. */
 @media (min-width: 1024px) {
   .boblift-home-hero-media img {
@@ -3251,4 +3265,10 @@ html:is(:lang(ru), :lang(uk), :lang(fr), :lang(es), :lang(de), :lang(it), :lang(
     height: auto;
     aspect-ratio: 4 / 3;
   }
+}
+
+/* Inquiry dialog: fields the visitor left empty or wrong after pressing Send (theme.js validateInquiryModalForm). */
+.boblift-inquiry-modal-form [aria-invalid="true"] {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 1px #dc2626;
 }
